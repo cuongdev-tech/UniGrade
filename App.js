@@ -244,6 +244,12 @@ const SUBJECTS_LIST_DATA = [
 // Đã chuyển sang src/constants/config.js (dùng chung với ViewModel).
 
 export default function App() {
+  const showDesktopStatusBar = Platform.OS === 'web'
+    && typeof navigator !== 'undefined'
+    && !/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+    // iPadOS can report a desktop Mac user agent.
+    && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
   // Quản lý luồng di chuyển giữa 12 màn hình chính + 2 màn phụ (Screen State)
   // 1: Đăng nhập | 2: Đăng ký | 3: Dashboard | 4: Quản lý Học kỳ | 5: Bảng điểm HK1
   // 6: Danh sách Môn | 7: Thêm Học phần mới | 8: Sửa Học phần & Sửa điểm
@@ -2355,10 +2361,12 @@ export default function App() {
         {...shadePanResponder.panHandlers}
       >
         <StatusBar barStyle="dark-content" backgroundColor={COLORS.bg} />
-        <View style={styles.appStatusBar}>
-          <LiveClock style={styles.appStatusTime} />
-          <Text style={styles.appStatusNetwork}>5G • 100%</Text>
-        </View>
+        {showDesktopStatusBar && (
+          <View style={styles.appStatusBar}>
+            <LiveClock style={styles.appStatusTime} />
+            <Text style={styles.appStatusNetwork}>5G • 100%</Text>
+          </View>
+        )}
 
         {!!operationError && (
           <View style={{
@@ -2457,6 +2465,7 @@ export default function App() {
       {/* THANH THÔNG BÁO MÔ PHỎNG OS: bấm thông báo -> Màn 13 chi tiết */}
       <NotificationShade
         visible={isShadeOpen}
+        showDesktopStatusBar={showDesktopStatusBar}
         reminder={shadeReminder}
         error={shadeReminderError}
         isSaving={isSavingReminder}

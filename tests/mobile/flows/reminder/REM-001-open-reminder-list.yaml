@@ -1,0 +1,14 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Đăng Nhập UniGrade"
+- tapOn: "email@example.com"
+- inputText: "test@example.com"
+- tapOn: "Nhập mật khẩu"
+- inputText: "qwerty"
+- tapOn: "Đăng nhập vào bảng điểm"
+- tapOn: "Đăng nhập vào bảng điểm"
+- assertVisible: "Nhắc thi"
+- tapOn: "Nhắc thi"
+- assertVisible: " Hẹn giờ nhắc lịch thi"

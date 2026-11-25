@@ -1,0 +1,87 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Môn học"
+- tapOn: "Môn học"
+- assertVisible: ""
+- tapOn: ""
+- tapOn:
+    point: "60%,35%"
+
+#Cập nhật điểm
+- tapOn: 
+    text: "Tìm tên môn học (VD: Lập trình)..."
+    point: "95%,50%"
+- eraseText
+- inputText: "Giải tích 2"
+- assertVisible:
+    text: "Giải tích 2"
+    index: 1
+- tapOn: "✏️ Sửa học phần & Sửa điểm"
+- assertVisible: "Sửa Học phần & Sửa điểm"
+- tapOn:
+    text: "Chưa nhập"
+    index: 2
+    point: "95%,50%"
+- eraseText
+- inputText: "5"
+- tapOn: "Lưu thông tin & Cập nhật Điểm"
+- assertVisible: "✓ Đã cập nhật điểm “Giải tích 2”.*"
+
+#Nhập điểm ngoài giá trị biên
+- tapOn: "✏️ Sửa học phần & Sửa điểm"
+- assertVisible: "Sửa Học phần & Sửa điểm"
+- tapOn:
+    text: "Chưa nhập"
+    index: 2
+    point: "95%,50%"
+- eraseText
+- inputText: "-0.1"
+- assertVisible: "Điểm phải từ 0 đến 10"
+- tapOn:
+    text: "Chưa nhập"
+    index: 2
+    point: "95%,50%"
+- eraseText
+- inputText: "10.1"
+- assertVisible: "Điểm phải từ 0 đến 10"
+
+- tapOn:
+    text: "Chưa nhập"
+    index: 2
+    point: "95%,50%"
+- eraseText
+- inputText: "5"
+
+#Nhập trọng số không hợp lệ
+- tapOn:
+    point: "23%,43%"
+- eraseText
+- inputText: "20.1"
+- hideKeyboard
+- assertVisible: "Mỗi trọng số phải từ 0 đến 100% và tổng phải bằng 100%."
+- tapOn:
+    point: "23%,43%"
+- eraseText
+- inputText: "-0.1"
+- hideKeyboard
+- assertVisible: "Trọng số không hợp lệ.*"
+- tapOn:
+    point: "23%,43%"
+- eraseText
+- inputText: "100.1"
+- hideKeyboard
+- assertVisible: "Trọng số không hợp lệ.*"
+- tapOn:
+    point: "23%,43%"
+- eraseText
+- inputText: "0"
+- tapOn:
+    point: "48%,43%"
+- eraseText
+- inputText: "20"
+- hideKeyboard
+- assertVisible: "Lưu thông tin & Cập nhật Điểm"
+- assertVisible: "✓ Đã cập nhật điểm “Giải tích 2”.*"
+- assertVisible: "--"

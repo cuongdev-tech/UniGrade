@@ -1,0 +1,19 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Đăng Nhập UniGrade"
+- tapOn: "email@example.com"
+- inputText: "test@example.com"
+- tapOn: "Nhập mật khẩu"
+- inputText: "qwerty"
+- tapOn: "Đăng nhập vào bảng điểm"
+- tapOn: "Đăng nhập vào bảng điểm"
+- assertVisible: "Môn học"
+- tapOn: "Môn học"
+- scrollUntilVisible:
+    element: "Kỹ thuật lập trình.*"
+- scrollUntilVisible:
+    element: "2 Tín chỉ • Học kỳ 1 (2025 - 2026) • 20%-30%-50%"
+- scrollUntilVisible:
+    element: "B (3.0)"

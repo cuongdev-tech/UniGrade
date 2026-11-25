@@ -1,0 +1,32 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Môn học"
+- tapOn: "Môn học"
+- assertVisible: "+ Thêm môn"
+- tapOn: "+ Thêm môn"
+- assertVisible: "Thêm Học Phần Mới"
+- tapOn: "Nhập tên học phần"
+- inputText: "Vật lý 2"
+- tapOn: "Nhập số tín chỉ"
+- inputText: "4"
+- tapOn:
+    point: "60%, 30%"
+- tapOn:
+    point: "60%, 45%"
+- tapOn:
+    point: "23%, 42%"
+- eraseText
+- inputText: "20"
+- tapOn:
+    point: "48%, 42%"
+- eraseText
+- inputText: "30"
+- tapOn:
+    point: "78%, 42%"
+- eraseText
+- inputText: "50"
+- tapOn: " Tạo học phần mới"
+- tapOn: " Tạo học phần mới"
+- assertVisible: "✓ Đã tạo học phần “Vật lý 2” • Học kỳ 1 (2026 - 2027)."

@@ -1,0 +1,15 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Danh sách Học kỳ.*"
+- tapOn: "Tìm học kỳ theo năm học (VD: 2026)..."
+- inputText: "1"
+- assertVisible: "Học kỳ 1 (2025 - 2026)"
+- tapOn:
+    text: "Tìm học kỳ theo năm học (VD: 2026)..."
+    point: "95%,50%"
+- eraseText
+- inputText: "2027"
+- assertVisible: "Học kỳ 1 (2026 - 2027)"
+- assertNotVisible: "Học kỳ 1 (2025 - 2026)"

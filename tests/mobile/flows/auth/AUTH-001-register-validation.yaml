@@ -1,0 +1,56 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Đăng Nhập UniGrade"
+- tapOn: "Chưa có tài khoản? Đăng ký ngay "
+- assertVisible: "Đăng Ký Tài Khoản"
+- tapOn: "Nguyễn Văn A"
+- inputText: "Sinh viên kiểm thử"
+- tapOn: "email@example.com"
+- inputText: "register.validation@example.test"
+- tapOn: "Ít nhất 6 ký tự"
+- inputText: "UniGradeTest123!"
+- tapOn: "Nhập lại mật khẩu"
+- inputText: "DifferentPassword123!"
+- tapOn: "Ví dụ: 130"
+- inputText: "130"
+- tapOn: "Ví dụ: 8"
+- inputText: "8"
+- tapOn: "Giỏi (3.2)"
+- tapOn:
+    text: "Đăng ký tài khoản"
+    index: -1
+- assertVisible: "Mật khẩu nhập lại không khớp."
+
+- tapOn: 
+    text: "Nhập lại mật khẩu"
+    point: "95%,50%"
+- eraseText
+- inputText: "UniGradeTest123!"
+- tapOn: 
+    text: "Nguyễn Văn A"
+    point: "95%,50%"
+- eraseText
+- tapOn:
+    text: "Đăng ký tài khoản"
+    index: -1
+- tapOn:
+    text: "Đăng ký tài khoản"
+    index: -1
+- assertVisible: "Vui lòng điền đầy đủ các thông tin bắt buộc."
+
+- tapOn: "Nguyễn Văn A"
+- inputText: "A"
+- tapOn:
+    text: "Ví dụ: 8"
+    point: "50%,50%"
+- eraseText
+- inputText: "0"
+- tapOn:
+    text: "Đăng ký tài khoản"
+    index: -1
+- tapOn:
+    text: "Đăng ký tài khoản"
+    index: -1
+- assertVisible: "Tổng tín chỉ, số học kỳ hoặc GPA mục tiêu không hợp lệ."

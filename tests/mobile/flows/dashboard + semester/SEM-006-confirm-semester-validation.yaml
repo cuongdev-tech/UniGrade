@@ -1,0 +1,11 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Học kỳ 1 (2025 - 2026)"
+- tapOn: "Học kỳ 1 (2025 - 2026)"
+- assertVisible: "Xác nhận điểm"
+- tapOn: "Quay lại Trang chủ"
+- assertVisible: "Học kỳ 2 (2025 - 2026)"
+- tapOn: "Học kỳ 2 (2025 - 2026)"
+- assertNotVisible: "Xác nhận điểm"

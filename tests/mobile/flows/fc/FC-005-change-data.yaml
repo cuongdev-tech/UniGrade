@@ -1,0 +1,40 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Dự báo"
+- tapOn: "Dự báo"
+
+- tapOn: ""
+- tapOn:
+    point: "50%,25%"
+- tapOn:
+    text: ""
+    index: 1
+- tapOn:
+    point: "50%,35%"
+- assertVisible: "10.67 điểm"
+
+- tapOn: "Môn học"
+- assertVisible: "Tìm tên môn học (VD: Lập trình)..."
+- tapOn: 
+    text: "Tìm tên môn học (VD: Lập trình)..."
+    point: "95%,50%"
+- eraseText
+- inputText: "dữ liệu"
+- tapOn: ""
+- tapOn:
+    point: "60%,35%"
+- assertVisible: "Cơ sở dữ liệu"
+- tapOn: "✏️ Sửa học phần & Sửa điểm"
+- tapOn:
+    text: "Chưa nhập"
+    index: 1
+    point: "95%,50%"
+- eraseText: 3
+- inputText: "6"
+- tapOn: "Lưu thông tin & Cập nhật Điểm"
+- tapOn: "Lưu thông tin & Cập nhật Điểm"
+- assertVisible: "✓ Đã cập nhật thông tin học phần “Cơ sở dữ liệu”."
+- tapOn: "Dự báo"
+- assertVisible: "10.00 điểm"

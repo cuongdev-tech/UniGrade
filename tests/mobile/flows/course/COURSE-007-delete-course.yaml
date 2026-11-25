@@ -1,0 +1,41 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Môn học"
+- tapOn: "Môn học"
+- assertVisible: ""
+- tapOn: ""
+- tapOn:
+    point: "60%,35%"
+
+- tapOn: 
+    text: "Tìm tên môn học (VD: Lập trình)..."
+    point: "95%,50%"
+- eraseText
+- inputText: "Vật lý 2"
+- assertVisible:
+    text: "Vật lý 2"
+    index: 1
+- tapOn: "✏️ Sửa học phần & Sửa điểm"
+- assertVisible: "Sửa Học phần & Sửa điểm"
+- tapOn: "Xóa học phần này"
+- assertVisible: "Xóa học phần?"
+- tapOn: "Hủy"
+- tapOn: "Quay lại"
+- assertVisible:
+    text: "Vật lý 2"
+    index: 1
+
+- tapOn: "✏️ Sửa học phần & Sửa điểm"
+- assertVisible: "Sửa Học phần & Sửa điểm"
+
+- tapOn: "Xóa học phần này"
+- assertVisible: "Xóa học phần?"
+- tapOn: "Xóa học phần"
+- assertVisible: "🗑 Đã xóa học phần.*"
+- tapOn: 
+    text: "Tìm tên môn học (VD: Lập trình)..."
+    point: "95%,50%"
+- eraseText
+- assertNotVisible: "Vật lý 2"

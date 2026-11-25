@@ -9,6 +9,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.project.unigrade",
       "adaptiveIcon": {
         "backgroundColor": "#2563EB"
       }

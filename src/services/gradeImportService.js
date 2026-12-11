@@ -27,18 +27,22 @@ export const normalizeImportHeader = (value) =>
 
 export const IMPORT_HEADER_ALIASES = {
   name: [
-    'tenmonhoc', 'tenmon', 'monhoc', 'tenhocphan', 'hocphan',
-    'tenlophocphan', 'tenlop', 'subject', 'course',
+    'tenmonhoc', 'tenmon', 'monhoc', 'mon', 'tenhocphan', 'hocphan',
+    'tenlophocphan', 'tenlop', 'subject', 'course', 'subjectname', 'coursename',
   ],
   // CC là "điểm quá trình": trường có thể đặt tên là CC, QT (quá trình) hoặc BT (bài tập).
+  code: ['mamon', 'mamonhoc', 'mahocphan', 'mahp', 'mhp', 'coursecode', 'subjectcode'],
   cc: [
     'cc', 'diemcc', 'chuyencan', 'diemchuyencan',
     'qt', 'diemqt', 'quatrinh', 'diemquatrinh',
-    'bt', 'diembt', 'baitap', 'diembaitap',
+    'bt', 'diembt', 'baitap', 'diembaitap', 'attendance', 'coursework',
   ],
-  gk: ['gk', 'diemgk', 'giuaky', 'diemgiuaky'],
-  ck: ['ck', 'diemck', 'cuoiky', 'diemcuoiky'],
+  gk: ['gk', 'diemgk', 'giuaky', 'diemgiuaky', 'midterm'],
+  ck: ['ck', 'diemck', 'cuoiky', 'diemcuoiky', 'finalexam'],
   formula: ['congthucdiem', 'congthuc', 'formula', 'trongso'],
+  weightCc: ['trongsocc', 'trongsochuyencan', 'weightcc'],
+  weightGk: ['trongsogk', 'trongsogiuaky', 'weightgk'],
+  weightCk: ['trongsock', 'trongsocuoiky', 'weightck'],
   semester: [
     'kynamhoc', 'kynienhoc', 'hocky', 'hockynamhoc', 'kynam', 'ky', 'semester', 'term',
   ],
@@ -147,6 +151,7 @@ const mergeNewCourse = (previous, next) => {
   return {
     ...previous,
     ...next,
+    courseCode: next.courseCode || previous.courseCode,
     weights: next.weights || previous.weights,
     cc: next.cc ?? previous.cc,
     gk: next.gk ?? previous.gk,
@@ -158,44 +163,56 @@ const mergeNewCourse = (previous, next) => {
   };
 };
 
-// File Excel nhập điểm bắt buộc đủ 5 cột: Học kỳ, Tên môn, Số TC, Trọng số, Điểm.
-// "Điểm" chấp nhận một trong các cột điểm: CC/QT/BT, GK, CK, Thang 10, Thang 4, Chữ.
-export const getMissingImportHeaderColumns = (foundColumns = {}) => {
-  const isMissing = (key) => foundColumns[key] === undefined || foundColumns[key] === -1;
-  const missing = [];
-  if (isMissing('semester')) missing.push('Học kỳ');
-  if (isMissing('name')) missing.push('Tên môn');
-  if (isMissing('credits')) missing.push('Số TC');
-  if (isMissing('formula')) missing.push('Trọng số');
-  const hasGradeColumn = ['cc', 'gk', 'ck', 'total10', 'total4', 'letter']
-    .some((key) => !isMissing(key));
-  if (!hasGradeColumn) missing.push('Điểm');
-  return missing;
+const findImportHeader = (rows, headerOverride) => {
+  let best = { index: -1, cells: [], columns: {}, count: 0 };
+  const candidates = headerOverride === undefined ? rows.entries() : [[headerOverride, rows[headerOverride] || []]];
+  for (const [index, row] of candidates) {
+    const cells = row.map(normalizeImportHeader);
+    const columns = Object.fromEntries(Object.entries(IMPORT_HEADER_ALIASES)
+      .map(([key, aliases]) => [key, cells.findIndex((cell) => aliases.includes(cell))]));
+    const count = Object.values(columns).filter((column) => column !== -1).length;
+    if (count > best.count) best = { index, cells, columns, count };
+    if (count === Object.keys(IMPORT_HEADER_ALIASES).length) break;
+  }
+  return best;
 };
-
-export const IMPORT_REQUIRED_COLUMNS_MESSAGE =
-  'Cần đủ 5 cột: Học kỳ, Tên môn, Số TC, Trọng số, Điểm.';
 
 export const readGradeImportRows = (data, type) => {
   const workbook = type === 'string'
     ? read(data.replace(/^\uFEFF/, ''), { type, raw: true })
     : read(data, { type });
-  const firstSheetName = workbook.SheetNames[0];
-  if (!firstSheetName) return null;
-  return utils.sheet_to_json(workbook.Sheets[firstSheetName], {
-    header: 1,
-    defval: '',
-    raw: false,
-  });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  if (!sheet?.['!ref']) return null;
+  const range = utils.decode_range(sheet['!ref']);
+  range.s = { r: 0, c: 0 };
+  const rows = utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false, range });
+  const structuralHeaders = new Set(['name', 'code', 'semester', 'credits', 'formula']
+    .flatMap((key) => IMPORT_HEADER_ALIASES[key]));
+  for (const { s: start, e: end } of sheet['!merges'] || []) {
+    if (start.r === end.r || !structuralHeaders.has(normalizeImportHeader(rows[start.r]?.[start.c] ?? ''))) continue;
+    for (let row = start.r + 1; row <= end.r && row < rows.length; row += 1) {
+      rows[row][start.c] ||= rows[start.r][start.c];
+    }
+  }
+  const header = findImportHeader(rows);
+  const identityColumns = ['name', 'code', 'semester'].map((key) => header.columns[key]);
+
+  // Chỉ lan giá trị trong ô gộp dọc định danh. Điểm ở ô gộp vẫn thuộc dòng neo.
+  for (const { s: start, e: end } of sheet['!merges'] || []) {
+    if (start.r <= header.index || start.r === end.r || !identityColumns.includes(start.c)) continue;
+    for (let row = start.r + 1; row <= end.r && row < rows.length; row += 1) {
+      rows[row][start.c] ||= rows[start.r][start.c];
+    }
+  }
+  return rows;
 };
 
-// rows: mảng các dòng (mảng ô) đọc từ sheet đầu tiên.
-// subjects: danh sách môn đang có trong app.
-// newCourses: môn chưa có trong app nhưng dòng Excel có đủ Kỳ/Năm học + Số TC + điểm.
-export const parseGradeSheet = (rows, subjects) => {
-  const emptyResult = {
-    headerRowIndex: -1,
-    missingColumns: [],
+export const parseGradeSheet = (rows, subjects, {
+  fallbackSemester = '', assignments = {}, fallbackRowNumbers, rowOffset = 0, headerOverride,
+} = {}) => {
+  const { index: headerRowIndex, cells: headerCells, columns } = findImportHeader(rows || [], headerOverride);
+  const result = {
+    headerRowIndex,
     gradesBySubject: new Map(),
     weightsBySubject: new Map(),
     creditsBySubject: new Map(),
@@ -203,44 +220,16 @@ export const parseGradeSheet = (rows, subjects) => {
     total4BySubject: new Map(),
     letterBySubject: new Map(),
     newCourses: [],
+    rowsToAssign: [],
     skippedRows: 0,
     invalidRows: [],
   };
-  if (!Array.isArray(rows) || rows.length === 0) return emptyResult;
-
-  let headerRowIndex = -1;
-  let headerCells = [];
-  let columns = {};
-  let bestMissingColumns = null;
-  let bestMatchedCount = -1;
-  // Quét 50 dòng đầu: bảng điểm thật thường có tiêu đề/thông tin sinh viên phía trên.
-  for (let rowIndex = 0; rowIndex < Math.min(rows.length, 50); rowIndex += 1) {
-    const headers = rows[rowIndex].map(normalizeImportHeader);
-    const foundColumns = {};
-    Object.entries(IMPORT_HEADER_ALIASES).forEach(([key, aliases]) => {
-      foundColumns[key] = headers.findIndex((header) => aliases.includes(header));
-    });
-    const missingColumns = getMissingImportHeaderColumns(foundColumns);
-    const matchedCount = Object.values(foundColumns).filter((index) => index !== -1).length;
-    // Ghi nhớ dòng giống tiêu đề nhất để báo đúng các cột còn thiếu.
-    if (missingColumns.length > 0 && foundColumns.name !== -1 && matchedCount > bestMatchedCount) {
-      bestMatchedCount = matchedCount;
-      bestMissingColumns = missingColumns;
-    }
-    if (missingColumns.length === 0) {
-      headerRowIndex = rowIndex;
-      headerCells = headers;
-      columns = foundColumns;
-      break;
-    }
-  }
-  if (headerRowIndex === -1) {
-    return {
-      ...emptyResult,
-      missingColumns: bestMissingColumns
-        || ['Học kỳ', 'Tên môn', 'Số TC', 'Trọng số', 'Điểm'],
-    };
-  }
+  if (headerRowIndex === -1) return result;
+  const {
+    gradesBySubject, weightsBySubject, creditsBySubject,
+    total10BySubject, total4BySubject, letterBySubject, invalidRows,
+  } = result;
+  const defaultSemester = parseSemesterLabel(fallbackSemester);
 
   // Các cột có thể chứa điểm CC (CC / QT / BT...). Dùng cột nào có số trước.
   const ccColumnIndexes = headerCells.reduce((list, header, index) => {
@@ -257,40 +246,45 @@ export const parseGradeSheet = (rows, subjects) => {
     return -1;
   };
 
-  // Một tên môn có thể xuất hiện ở nhiều học kỳ (học lại) -> giữ danh sách để chọn đúng kỳ.
   const subjectsByName = new Map();
-  subjects.forEach((subject) => {
-    const key = normalizeImportHeader(subject.name);
-    const list = subjectsByName.get(key) || [];
-    list.push(subject);
-    subjectsByName.set(key, list);
-  });
-
-  const gradesBySubject = new Map();
-  const weightsBySubject = new Map();
-  const creditsBySubject = new Map();
-  const total10BySubject = new Map();
-  const total4BySubject = new Map();
-  const letterBySubject = new Map();
+  const subjectsByCode = new Map();
+  const subjectsById = new Map();
+  for (const subject of subjects) {
+    const nameKey = normalizeImportHeader(subject.name);
+    const codeKey = normalizeImportHeader(subject.courseCode ?? '');
+    subjectsByName.set(nameKey, [...(subjectsByName.get(nameKey) || []), subject]);
+    if (codeKey) subjectsByCode.set(codeKey, [...(subjectsByCode.get(codeKey) || []), subject]);
+    subjectsById.set(subject.id, subject);
+  }
   const newCoursesByKey = new Map();
-  const invalidRows = [];
-  let skippedRows = 0;
 
   for (let rowIndex = headerRowIndex + 1; rowIndex < rows.length; rowIndex += 1) {
     const row = rows[rowIndex];
+    const rowNumber = rowIndex + 1 - rowOffset;
     const readCell = (index) => String(row[index] ?? '').trim();
-    const name = readCell(columns.name);
-    if (!name) continue;
-
-    const rowSemester = parseSemesterLabel(readCell(columns.semester));
+    if (!Object.values(columns).some((index) => readCell(index))) continue;
+    const fileName = readCell(columns.name);
+    const code = readCell(columns.code);
+    const rawSemester = readCell(columns.semester);
+    const fileSemester = parseSemesterLabel(rawSemester);
     const rawCredits = readCell(columns.credits);
     const rowCredits = parseCourseCredits(rawCredits);
     const rawFormula = readCell(columns.formula);
-    const rowFormula = parseGradeFormula(rawFormula);
+    const formula = parseGradeFormula(rawFormula);
+    const rawWeights = [columns.weightCc, columns.weightGk, columns.weightCk].map(readCell);
+    const weightValues = rawWeights.map((value) => parseDecimalValue(value.replace(/%\s*$/, '').trim()));
+    const separateWeights = Object.fromEntries(['cc', 'gk', 'ck'].map((key, index) =>
+      [key, String(weightValues[index])]
+    ));
+    const validSeparateWeights = weightValues.every((value) => value !== null)
+      && getCourseWeightTotal(separateWeights) === 100;
+    const rowFormula = formula || (validSeparateWeights ? { weights: separateWeights, ccTokens: [] } : null);
     const invalidFields = [];
-    if (!rowSemester) invalidFields.push('Học kỳ');
+    if (rawSemester && !fileSemester) invalidFields.push('Học kỳ');
     if (rawCredits && rowCredits === null) invalidFields.push('Số TC');
-    if (rawFormula && !rowFormula) invalidFields.push('Trọng số');
+    if ((rawFormula && !formula) || (rawWeights.some(Boolean) && !validSeparateWeights)) {
+      invalidFields.push('Trọng số');
+    }
 
     const readScore = (index, label, maximum = 10) => {
       const raw = readCell(index);
@@ -316,15 +310,11 @@ export const parseGradeSheet = (rows, subjects) => {
     const gk = readScore(columns.gk, 'GK');
     const ck = readScore(columns.ck, 'CK');
     if (invalidFields.length > 0) {
-      skippedRows += 1;
-      invalidRows.push({ rowNumber: rowIndex + 1, fields: [...new Set(invalidFields)] });
+      result.skippedRows += 1;
+      invalidRows.push({ rowNumber, fields: [...new Set(invalidFields)] });
       continue;
     }
 
-    const candidates = subjectsByName.get(normalizeImportHeader(name)) || [];
-    const subject = candidates.find((item) =>
-      parseSemesterLabel(item.semester)?.canonical === rowSemester.canonical
-    );
     const cc = ccScores.find((value) => value !== null);
     let grades = {};
     for (const [key, score] of Object.entries({ cc, gk, ck })) {
@@ -336,28 +326,58 @@ export const parseGradeSheet = (rows, subjects) => {
     const hasGrade = Object.keys(grades).length > 0;
     if (importedTotal4 !== null && getLetterByPoint(importedTotal4) === null &&
         importedTotal10 === null && !importedLetter && !hasGrade) {
-      skippedRows += 1;
-      invalidRows.push({ rowNumber: rowIndex + 1, fields: ['Thang 4'] });
+      result.skippedRows += 1;
+      invalidRows.push({ rowNumber, fields: ['Thang 4'] });
       continue;
     }
     const hasGradeData = hasGrade || importedTotal10 !== null || importedTotal4 !== null || importedLetter !== null;
-    if (!hasGradeData && rowCredits === null) {
-      skippedRows += 1;
+    const assignment = assignments[rowNumber];
+    const name = assignment?.name?.trim() || fileName;
+    const candidatesByCode = code ? subjectsByCode.get(normalizeImportHeader(code)) : null;
+    const candidates = assignment?.name
+      ? subjectsByName.get(normalizeImportHeader(name)) || []
+      : candidatesByCode || (name ? subjectsByName.get(normalizeImportHeader(name)) || [] : []);
+    const selectedSubject = subjectsById.get(assignment?.subjectId);
+    const inferredSubject = selectedSubject || (candidates.length === 1 ? candidates[0] : null);
+    const preferredSemester = !fallbackRowNumbers || fallbackRowNumbers.has(rowNumber) ? defaultSemester : null;
+    const targetSemester = fileSemester || parseSemesterLabel(selectedSubject?.semester)
+      || preferredSemester || parseSemesterLabel(inferredSubject?.semester);
+    const matching = targetSemester
+      ? candidates.filter((item) => parseSemesterLabel(item.semester)?.canonical === targetSemester.canonical)
+      : candidates;
+    const subject = selectedSubject
+      && (!targetSemester || parseSemesterLabel(selectedSubject.semester)?.canonical === targetSemester.canonical)
+      ? selectedSubject
+      : matching.length === 1 ? matching[0] : null;
+    const rowSemester = targetSemester || parseSemesterLabel(subject?.semester);
+
+    if (!fileName && !code && !hasGradeData && !rowFormula && rowCredits === null) continue;
+    if ((assignment?.subjectId && !subject) || !rowSemester || (!subject && (!name || matching.length > 1))) {
+      result.rowsToAssign.push({
+        rowNumber,
+        name: fileName,
+        code,
+        semesterInfo: rowSemester ?? fileSemester,
+        needsCourse: !subject && (!name || matching.length > 1),
+        credits: rowCredits,
+        weights: rowFormula?.weights ?? null,
+        grades,
+        total10: importedTotal10,
+        total4: importedTotal4,
+        letter: importedLetter,
+      });
       continue;
     }
 
-    // Môn mới cần có số tín chỉ và ít nhất một dữ liệu điểm.
     if (!subject) {
-      if (rowCredits === null || !hasGradeData) {
-        skippedRows += 1;
-        continue;
-      }
       const key = `${rowSemester.canonical}|${normalizeImportHeader(name)}`;
       newCoursesByKey.set(key, mergeNewCourse(newCoursesByKey.get(key), {
+        rowNumber,
         name,
+        courseCode: code || null,
         semesterInfo: rowSemester,
         credits: rowCredits,
-        weights: rowFormula ? rowFormula.weights : null,
+        weights: rowFormula?.weights ?? null,
         cc: grades.cc ?? null,
         gk: grades.gk ?? null,
         ck: grades.ck ?? null,
@@ -370,26 +390,21 @@ export const parseGradeSheet = (rows, subjects) => {
 
     if (hasGrade) gradesBySubject.set(subject.id, { ...gradesBySubject.get(subject.id), ...grades });
     if (rowCredits !== null) creditsBySubject.set(subject.id, rowCredits);
-    // Công thức chỉ đi kèm dòng có dữ liệu điểm; dòng chỉ có tín chỉ không đổi trọng số.
-    if (hasGradeData && rowFormula) weightsBySubject.set(subject.id, rowFormula.weights);
+    if (rowFormula) weightsBySubject.set(subject.id, rowFormula.weights);
     if (importedTotal10 !== null) total10BySubject.set(subject.id, importedTotal10);
     if (importedTotal4 !== null) total4BySubject.set(subject.id, importedTotal4);
     if (importedLetter) letterBySubject.set(subject.id, importedLetter);
   }
 
-  return {
-    headerRowIndex,
-    missingColumns: [],
-    gradesBySubject,
-    weightsBySubject,
-    creditsBySubject,
-    total10BySubject,
-    total4BySubject,
-    letterBySubject,
-    newCourses: [...newCoursesByKey.values()],
-    skippedRows,
-    invalidRows,
-  };
+  for (const row of newCoursesByKey.values()) {
+    const { rowNumber, cc, gk, ck, ...details } = row;
+    if (!row.weights && [cc, gk, ck].every((score) => score != null)) {
+      result.rowsToAssign.push({ ...details, rowNumber, code: row.courseCode, needsCourse: false, grades: { cc, gk, ck } });
+    } else {
+      result.newCourses.push(row);
+    }
+  }
+  return result;
 };
 
 // Tất cả môn có bất kỳ dữ liệu nhập nào (điểm thành phần, Thang 10/4, Chữ hoặc Số TC).
@@ -397,6 +412,7 @@ export const getImportedSubjectIds = (result) => {
   const ids = new Set(result.gradesBySubject?.keys() || []);
   [
     result.creditsBySubject,
+    result.weightsBySubject,
     result.total10BySubject,
     result.total4BySubject,
     result.letterBySubject,
@@ -434,12 +450,13 @@ export const applyImportedGrades = (subjects, result) =>
     const importedTotal10 = result.total10BySubject?.get(subject.id);
     const importedTotal4 = result.total4BySubject?.get(subject.id);
     const importedLetter = result.letterBySubject?.get(subject.id);
+    const importedWeights = result.weightsBySubject?.get(subject.id);
     const hasGradeData = imported
       || importedTotal10 !== undefined
       || importedTotal4 !== undefined
       || importedLetter !== undefined;
-    // Dòng chỉ có Số TC: chỉ đổi tín chỉ, giữ nguyên tổng/xếp loại đang có.
-    if (!hasGradeData) {
+    // Dòng chỉ có tín chỉ giữ nguyên điểm đang có.
+    if (!hasGradeData && !importedWeights) {
       return importedCredits === undefined ? subject : { ...subject, credits: importedCredits };
     }
 
@@ -449,26 +466,39 @@ export const applyImportedGrades = (subjects, result) =>
       ck: parseGradeValue(subject.ck) === null ? '' : String(subject.ck),
       ...(imported || {}),
     };
-    const weights = result.weightsBySubject.get(subject.id) || subject.weights;
+    const weights = importedWeights || subject.weights;
     const credits = importedCredits !== undefined ? importedCredits : subject.credits;
+    const weightsChanged = importedWeights && ['cc', 'gk', 'ck'].some(
+      (key) => parseDecimalValue(importedWeights[key]) !== parseDecimalValue(subject.weights[key])
+    );
 
     return {
       ...subject,
       weights,
       credits,
       ...getImportedCourseGrades(
-        grades, weights, importedTotal10, importedTotal4, importedLetter, resolveGradeTotal(subject.total)
+        grades, weights, importedTotal10, importedTotal4, importedLetter,
+        weightsChanged ? null : resolveGradeTotal(subject.total)
       ),
     };
   });
 
 // Dựng object học phần mới từ một dòng Excel chưa có trong app.
 // semester: { id, rawName, year, status } — học kỳ đã có hoặc vừa tạo.
+const DEFAULT_IMPORT_WEIGHTS = Object.freeze({ cc: '10', gk: '30', ck: '60' });
+
+export const getImportRowGradePreview = (row) => {
+  const calculatedTotal = row.weights ? calcCourseTotal(row.grades, row.weights) : null;
+  const total = calculatedTotal ?? resolveGradeTotal(row.total10, row.total4, row.letter);
+  return { total, grade: getGradeLetter(total) };
+};
+
 export const buildCourseFromImportRow = (row, semester) => {
-  const weights = row.weights || { cc: '10', gk: '30', ck: '60' };
+  const weights = row.weights || DEFAULT_IMPORT_WEIGHTS;
   return {
     name: row.name,
-    credits: row.credits,
+    ...(row.courseCode ? { courseCode: row.courseCode } : {}),
+    credits: row.credits ?? 0,
     semester: `${semester.rawName} (${semester.year.replace(' - ', '-')})`,
     sem: semester.id,
     weights,

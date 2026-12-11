@@ -37,6 +37,7 @@ export const FIELDS = [
 export const ALIASES = {
   course_id: ['course_id', 'courseId'],
   course_name: ['course_name', 'name', 'subject_name'],
+  course_code: ['course_code', 'code'],
   credits: ['credits', 'credit', 'credit_count'],
   score_cc: ['score_cc', 'cc_score', 'attendance_score', 'attendance_grade', 'grade_cc', 'cc'],
   score_gk: ['score_gk', 'gk_score', 'midterm_score', 'midterm_grade', 'grade_gk', 'gk'],
@@ -101,6 +102,7 @@ export const fromFirestore = (snapshot, semester, catalog = null) => {
     id: snapshot.id,
     courseId: firstValue(data, ALIASES.course_id, catalog?.id || null),
     name: firstValue(data, ALIASES.course_name, catalog?.name || 'Môn học'),
+    courseCode: firstValue(data, ALIASES.course_code, catalog?.code || ''),
     credits: numericValue(firstValue(data, ALIASES.credits, catalog?.credits ?? 0)),
     semester: semester.name,
     sem: semester.id,

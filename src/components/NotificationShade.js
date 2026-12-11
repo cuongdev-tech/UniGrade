@@ -5,8 +5,7 @@
 // - Bấm vào thông báo -> mở Màn 13 (Chi tiết thông báo nhắc thi).
 // - Vuốt lên / chạm ra ngoài / bấm nút đóng để tắt shade.
 //
-// Đây chỉ là lớp mô phỏng phục vụ demo/test. Trên thiết bị thật,
-// Android/iOS sẽ hiển thị notification thật từ expo-notifications.
+// Dùng trên web và làm phương án dự phòng khi thông báo Android chưa bật.
 
 import React, { useEffect, useRef, useState } from "react";
 import {

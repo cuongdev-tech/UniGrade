@@ -267,15 +267,20 @@ export async function createCourseRecord(course, existingIds = []) {
         reference, type: 'create',
         data: courseCatalogModel.toFirestore(catalogId, uid, course, course.status === 'passed'),
       });
-    } else if (course.status === 'passed' && !catalogEntry.isPassed) {
-      writes.push({ reference: doc(db, 'courses', catalogId), type: 'update', data: { is_passed: true } });
+    } else {
+      const data = {};
+      if (course.status === 'passed' && !catalogEntry.isPassed) data.is_passed = true;
+      if (course.credits > 0 && course.credits !== catalogEntry.credits) data.credits = course.credits;
+      if (Object.keys(data).length > 0) {
+        writes.push({ reference: doc(db, 'courses', catalogId), type: 'update', data });
+      }
     }
     writes.push({
       reference: enrollment,
       type: 'create',
       data: courseModel.toFirestore(uid, { ...course, id: enrollment.id, courseId: catalogId }),
     });
-    return { writes, result: { id: enrollment.id, catalogId } };
+    return { writes, result: { id: enrollment.id, catalogId, credits: course.credits || catalogEntry?.credits || 0 } };
   });
 }
 
@@ -313,7 +318,7 @@ export async function updateCourseRecords(courses, remindersToDelete = []) {
       if (course.courseId && !course.legacyCourseId) {
         writes.push({ reference: doc(db, 'courses', course.courseId), type: 'update', data: {
           course_name: course.name,
-          credits: numericValue(course.credits, 0),
+          ...(numericValue(course.credits, 0) > 0 ? { credits: numericValue(course.credits, 0) } : {}),
           ...(course.status === 'passed' ? { is_passed: true } : {}),
         } });
       }

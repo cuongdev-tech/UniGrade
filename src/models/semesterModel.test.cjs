@@ -44,16 +44,17 @@ test('marks earlier semesters in the same year as unconfirmed', () => {
 });
 
 test('confirms only semesters where every course has a completed status and valid result', () => {
-  const failed = { status: 'failed', total: '0.00' };
-  const scale4Only = { status: 'passed', total_4: 3.7 };
+  const failed = { status: 'failed', total: '0.00', credits: 2 };
+  const scale4Only = { status: 'passed', total_4: 3.7, credits: 3 };
   assert.equal(canConfirmSemester('learning', [failed, scale4Only]), true);
   assert.equal(canConfirmSemester('completed', [failed, scale4Only]), false);
   assert.equal(canConfirmSemester('learning', []), false);
   for (const course of [
-    { status: 'pending', total: '8.5' },
-    { status: 'passed', total: '--' },
-    { status: 'failed', total: '8abc' },
-    { status: 'passed', total: '11' },
+    { status: 'pending', total: '8.5', credits: 3 },
+    { status: 'passed', total: '8.5', credits: 0 },
+    { status: 'passed', total: '--', credits: 3 },
+    { status: 'failed', total: '8abc', credits: 3 },
+    { status: 'passed', total: '11', credits: 3 },
   ]) {
     assert.equal(canConfirmSemester('learning', [failed, course]), false);
   }

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import GradeImportPreview, { ImportDraftCard } from './src/components/GradeImportPreview';
 import NotificationShade from './src/components/NotificationShade';
 import ExamCountdownText from './src/components/ExamCountdownText';
 import LiveClock from './src/components/LiveClock';
@@ -21,12 +22,14 @@ import {
   isGradeValueInvalid,
   getGradeLetter,
   getRankByGPA,
+  calcCourseTotal,
   calcSemesterStats,
   hasFinalSemesterGpa,
   formatComponentScore,
 } from './src/services/gradeService';
+import { normalizeImportHeader, parseSemesterLabel } from './src/services/gradeImportService';
 import { getInitials } from './src/models/userModel';
-import { getExamPeriodLabel, getReminderTypeSummary, REMINDER_GRADE_FIELDS } from './src/services/reminderService';
+import { getExamPeriodLabel, getReminderAlarmStatus, getReminderTypeSummary, REMINDER_GRADE_FIELDS } from './src/services/reminderService';
 
 // Tự động nhúng font Inter chuẩn như trên Figma khi chạy trên trình duyệt Web (VS Code)
 const FONT_FAMILY = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -305,6 +308,9 @@ export default function App() {
     shadeReminderError,
     closeShade,
     snoozeReminder10m,
+    systemEnabled,
+    notificationNotice,
+    requestSystemNotifications,
     shadePanResponder,
     semesterYearQuery,
     setSemesterYearQuery,
@@ -441,9 +447,23 @@ export default function App() {
     saveNewReminder,
     exportGradeData,
     importGradesFromFile,
+    gradeImportPreview,
+    isGradeImportBusy,
+    closeGradeImportPreview,
+    importDrafts,
+    editingImportDraft,
+    draftSemester,
+    setDraftSemester,
+    importDraftError,
+    openImportDraft,
+    closeImportDraft,
+    saveImportDraft,
+    discardImportDraft,
+    mapGradeImportColumns,
   } = useUniGradeViewModel();
 
   // Trạng thái UI cục bộ: modal Hồ sơ cá nhân mở từ avatar ở trang Tổng quan.
+  const [showDraftSemesters, setShowDraftSemesters] = React.useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = React.useState(false);
   const profileName = profile?.fullName || firebaseUser?.displayName || 'Sinh viên';
   const avatarInitials = String(profile?.avatarInitials ?? '').trim() || getInitials(profileName);
@@ -682,7 +702,7 @@ export default function App() {
   // ==========================================================================
   const renderScreen3Dashboard = () => {
     const earnedPercent = Math.round((overallStats.earnedCredits / TOTAL_PROGRAM_CREDITS) * 100);
-    const chartSemesters = [...semesterStats].reverse();
+    const chartSemesters = semesterStats;
     const rankBadge = overallRank.tone === 'green' ? styles.badgeGreen : overallRank.tone === 'blue' ? styles.badgeBlue : overallRank.tone === 'amber' ? styles.badgeAmber : styles.badgeRed;
     const rankBadgeText = overallRank.tone === 'green' ? styles.badgeGreenText : overallRank.tone === 'blue' ? styles.badgeBlueText : overallRank.tone === 'amber' ? styles.badgeAmberText : styles.badgeRedText;
 
@@ -838,7 +858,7 @@ export default function App() {
 
       {semesterStats.filter((item) =>
         item.name.toLowerCase().includes(semesterYearQuery.toLowerCase())
-      ).map((sem) => (
+      ).reverse().map((sem) => (
         <TouchableOpacity
           key={sem.id}
           style={[styles.card, styles.rowBetween]}
@@ -1036,6 +1056,9 @@ export default function App() {
           🔒 Học kỳ đã xác nhận điểm — không thể sửa hoặc xóa điểm.
         </Text>
       )}
+      {!sem.isConfirmed && detailCourses.some((course) => !parseCourseCredits(course.credits)) && (
+        <Text style={styles.lockedSemesterNotice}>Bổ sung số tín chỉ còn thiếu trước khi xác nhận học kỳ.</Text>
+      )}
       {detailCourses.map((course, index) => {
         const isFailed = course.status === 'failed';
         const isPending = course.status === 'pending';
@@ -1047,7 +1070,7 @@ export default function App() {
           <View key={course.id} style={[styles.card, isFailed && { borderColor: COLORS.danger }]}>
             <View style={styles.rowBetween}>
               <Text style={[styles.itemTitle, { flex: 1, paddingRight: 8 }]}>
-                {index + 1}. {course.name} ({course.credits} TC)
+                {index + 1}. {course.name} ({course.credits > 0 ? `${course.credits} TC` : 'Chưa có tín chỉ'})
               </Text>
               <View style={badgeStyle}>
                 <Text style={badgeTextStyle}>{badgeLabel}</Text>
@@ -1148,9 +1171,10 @@ export default function App() {
             style={[styles.importGradesButton, { flex: 1, alignItems: 'center' }]}
             accessibilityRole="button"
             accessibilityLabel="Nhập điểm từ file CSV hoặc Excel"
+            disabled={isGradeImportBusy}
             onPress={importGradesFromFile}
           >
-            <Text style={styles.importGradesButtonText}>⇧ Nhập điểm</Text>
+            <Text style={styles.importGradesButtonText}>{isGradeImportBusy ? 'Đang xử lý…' : '⇧ Nhập điểm'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.importGradesButton, { flex: 1, alignItems: 'center' }]}
@@ -1287,7 +1311,7 @@ export default function App() {
         )}
 
         <Text style={styles.importGradesHint}>
-          File CSV hoặc Excel cần đủ 5 cột gồm Học kỳ, Tên môn, Số TC, Trọng số và Điểm. Cột Điểm có thể là CC (QT/BT), GK, CK, Thang 10, Thang 4 hoặc Chữ.
+          Nhập CSV, XLS hoặc XLSX có các cột bạn cần. Bạn có thể bổ sung tên môn hoặc học kỳ sau khi nhập.
         </Text>
         {!!gradeImportMessage && (
           <Text style={[
@@ -1300,6 +1324,15 @@ export default function App() {
           </Text>
         )}
 
+        {importDrafts.length > 0 && (
+          <View>
+            <Text style={styles.sectionTitle}>Học phần chưa đủ thông tin ({importDrafts.length})</Text>
+            <Text style={styles.importGradesHint}>Học phần chưa đủ thông tin chưa được tính vào GPA.</Text>
+            {importDrafts.map((draft) => (
+              <ImportDraftCard key={draft.id} draft={draft} onEdit={() => { setShowDraftSemesters(false); openImportDraft(draft); }} />
+            ))}
+          </View>
+        )}
         {visibleSubjects.map((subject, index) => {
           const isFailed = subject.status === 'failed';
           const isPending = subject.status === 'pending';
@@ -1329,7 +1362,7 @@ export default function App() {
                     {subject.name}{isFailed ? ' (Trượt - Học lại)' : subject.status === 'passed' ? ' (Đã đạt)' : ''}
                   </Text>
                   <Text style={[styles.subjectCardMeta, isFailed && styles.failedSubjectMeta]}>
-                    {subject.credits} Tín chỉ • {subject.semester} • {subject.weights.cc}%-{subject.weights.gk}%-{subject.weights.ck}%
+                    {subject.courseCode ? `${subject.courseCode} • ` : ''}{subject.credits > 0 ? `${subject.credits} Tín chỉ` : 'Chưa có tín chỉ'} • {subject.semester} • {subject.weights.cc}%-{subject.weights.gk}%-{subject.weights.ck}%
                     {isFailed ? ' • Không tính vào TC tích lũy' : ''}
                   </Text>
                 </View>
@@ -1366,7 +1399,7 @@ export default function App() {
           );
         })}
 
-        {visibleSubjects.length === 0 && (
+        {visibleSubjects.length === 0 && importDrafts.length === 0 && (
           <View style={styles.subjectCard}>
             <Text style={[styles.subjectCardMeta, { textAlign: 'center' }]}>
               Không tìm thấy môn học phù hợp.
@@ -1551,20 +1584,34 @@ export default function App() {
   // MÀN HÌNH 8: SỬA HỌC PHẦN & SỬA ĐIỂM (THÀNH VIÊN 2 - MÀU TÍM)
   // ==========================================================================
   const renderScreen8EditCourseAndGrade = () => {
-    const liveTotal = editedCourseTotal;
+    const isDraft = !!editingImportDraft;
+    if (!isDraft && !editingCourse) return null;
+    const draftTerm = parseSemesterLabel(draftSemester);
+    const targetDraftCourse = isDraft && draftTerm && subjects.find((course) =>
+      normalizeImportHeader(course.name) === normalizeImportHeader(editCourseName)
+      && parseSemesterLabel(course.semester)?.canonical === draftTerm.canonical
+    );
+    const isMissingDraftWeights = isDraft && Object.values(editCourseWeights).every((value) => !value.trim());
+    const liveTotal = isDraft
+      ? (editWeightTotal === 100 ? calcCourseTotal(editCourseGrades, editCourseWeights) : null)
+      : editedCourseTotal;
     const liveLetter = getGradeLetter(liveTotal);
-    const credits = parseCourseCredits(editCourseCredits);
+    const credits = parseCourseCredits(editCourseCredits)
+      ?? (!isDraft && editingCourse?.credits === 0 && !editCourseCredits.trim() ? 0 : null);
     const isFailed = liveLetter ? liveLetter.status === 'failed' : false;
     const resultBg = liveLetter === null ? COLORS.bg : isFailed ? COLORS.dangerLight : COLORS.greenLight;
     const resultColor = liveLetter === null ? COLORS.textMuted : isFailed ? COLORS.danger : COLORS.green;
     const hasInvalidGrade = ['cc', 'gk', 'ck'].some(
-      (key) => parseDecimalValue(editCourseWeights[key]) > 0 && isGradeValueInvalid(editCourseGrades[key])
+      (key) => (isDraft || parseDecimalValue(editCourseWeights[key]) > 0) && isGradeValueInvalid(editCourseGrades[key])
     );
-    const canSaveCourse = editWeightTotal === 100 && !hasInvalidGrade && credits !== null;
+    const validWeights = editWeightTotal === 100 || (isMissingDraftWeights && !!targetDraftCourse);
+    const validCredits = credits !== null || (!!targetDraftCourse && !editCourseCredits.trim());
+    const canSaveCourse = validWeights && !hasInvalidGrade && validCredits
+      && (!isDraft || (editCourseName.trim() && draftTerm && !isGradeImportBusy));
 
     return (
     <ScrollView contentContainerStyle={styles.bodyPadding}>
-      <TouchableOpacity style={styles.backLinkRow} onPress={() => setCurrentScreen(6)}>
+      <TouchableOpacity style={styles.backLinkRow} onPress={isDraft ? closeImportDraft : () => setCurrentScreen(6)}>
         <Ionicons name="arrow-back" size={16} color={COLORS.purple} />
         <Text style={[styles.backLinkText, styles.backLinkPurple]}>Quay lại</Text>
       </TouchableOpacity>
@@ -1581,22 +1628,46 @@ export default function App() {
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>Số tín chỉ (1–20)</Text>
             <TextInput
-              style={[styles.input, credits === null && { borderColor: COLORS.danger }]}
+              style={[styles.input, credits === null && (!isDraft || !!editCourseCredits.trim()) && { borderColor: COLORS.danger }]}
               keyboardType="numeric"
               value={editCourseCredits}
               onChangeText={setEditCourseCredits}
             />
-            {credits === null && (
+            {credits === null && (!isDraft || !!editCourseCredits.trim()) && (
               <Text style={{ color: COLORS.danger, fontSize: 11 }}>Số tín chỉ phải là số nguyên từ 1 đến 20.</Text>
             )}
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>Học kỳ</Text>
-            <View style={styles.semesterSelectButton}>
-              <Text style={[styles.semesterSelectText, { color: COLORS.textMuted }]}>{editingCourse.semester}</Text>
-            </View>
+            {isDraft ? (
+              <>
+                <TextInput
+                  accessibilityLabel="Học kỳ"
+                  style={styles.input}
+                  value={draftSemester}
+                  onChangeText={setDraftSemester}
+                  placeholder="VD HK2 (2025–2026)"
+                />
+                <TouchableOpacity onPress={() => setShowDraftSemesters((current) => !current)}>
+                  <Text style={styles.backLinkText}>Chọn học kỳ đã có</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <View style={styles.semesterSelectButton}>
+                <Text style={[styles.semesterSelectText, { color: COLORS.textMuted }]}>{editingCourse.semester}</Text>
+              </View>
+            )}
           </View>
         </View>
+
+        {isDraft && showDraftSemesters && semesters.filter((semester) => semester.status !== 'Hoàn thành').map((semester) => (
+          <TouchableOpacity key={semester.id} style={styles.semesterSelectButton} onPress={() => {
+            setDraftSemester(semester.name);
+            setShowDraftSemesters(false);
+          }}>
+            <Text style={styles.semesterSelectText}>{semester.name}</Text>
+          </TouchableOpacity>
+        ))}
 
         <View style={styles.rowBetween}>
           <Text style={styles.label}>Tỷ lệ trọng số (%)</Text>
@@ -1634,7 +1705,7 @@ export default function App() {
             { key: 'gk', label: 'Giữa kỳ' },
             { key: 'ck', label: 'Cuối kỳ' },
           ].map((item) => {
-            const isDisabled = (parseDecimalValue(editCourseWeights[item.key]) ?? 0) === 0;
+            const isDisabled = !isDraft && (parseDecimalValue(editCourseWeights[item.key]) ?? 0) === 0;
             const hasInvalidValue = !isDisabled && isGradeValueInvalid(editCourseGrades[item.key]);
             return (
               <View key={item.key} style={{ flex: 1 }}>
@@ -1673,7 +1744,7 @@ export default function App() {
               ? 'Chưa đủ điểm để tính tổng'
               : isFailed
               ? 'Trượt (<4.0) • Không tính TC:'
-              : credits === null ? 'Đạt (>=4.0):' : `Đạt (>=4.0) • +${credits} TC:`}
+              : !credits ? 'Đạt (>=4.0):' : `Đạt (>=4.0) • +${credits} TC:`}
           </Text>
           <Text style={{ fontSize: 13, fontWeight: '600', color: resultColor }}>
             {liveLetter === null ? '--' : (
@@ -1687,11 +1758,20 @@ export default function App() {
         <TouchableOpacity
           style={[styles.primaryBtn, { backgroundColor: COLORS.purple }, !canSaveCourse && { opacity: 0.45 }]}
           disabled={!canSaveCourse}
-          onPress={saveEditCourse}
+          onPress={isDraft ? () => saveImportDraft({
+            name: editCourseName,
+            semester: draftSemester,
+            credits: editCourseCredits,
+            weights: editCourseWeights,
+            grades: editCourseGrades,
+          }) : saveEditCourse}
         >
           <Text style={styles.primaryBtnText}>Lưu thông tin & Cập nhật Điểm</Text>
         </TouchableOpacity>
-        {editWeightTotal !== 100 && (
+        {isDraft && importDraftError ? (
+          <Text style={[styles.importGradesMessage, styles.importGradesMessageError]}>{importDraftError}</Text>
+        ) : null}
+        {!validWeights && !isMissingDraftWeights && (
           <Text style={{ fontSize: 11, color: COLORS.danger, textAlign: 'center', marginTop: 6 }}>
             Mỗi trọng số phải từ 0 đến 100% và tổng phải bằng 100%.
           </Text>
@@ -1703,6 +1783,7 @@ export default function App() {
         )}
         <TouchableOpacity
           accessibilityRole="button"
+          disabled={isDraft && isGradeImportBusy}
           style={styles.deleteCourseButton}
           onPress={() => setIsDeleteCourseDialogVisible(true)}
         >
@@ -1721,8 +1802,9 @@ export default function App() {
           <View style={styles.deleteDialog}>
             <Text style={styles.deleteDialogTitle}>Xóa học phần?</Text>
             <Text style={styles.deleteDialogMessage}>
-              Bạn có chắc muốn xóa “{editingCourse.name}”? Toàn bộ điểm chuyên cần, giữa kỳ, cuối kỳ,
-              điểm tổng kết và các nhắc thi của học phần này sẽ bị xóa vĩnh viễn, không thể hoàn tác.
+              {isDraft
+                ? 'Học phần này và điểm đã nhập sẽ bị xóa khỏi thiết bị.'
+                : `Bạn có chắc muốn xóa “${editingCourse?.name}”? Điểm và các lịch nhắc thi của học phần này sẽ bị xóa vĩnh viễn.`}
             </Text>
             <View style={styles.deleteDialogActions}>
               <TouchableOpacity
@@ -1733,7 +1815,8 @@ export default function App() {
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.deleteConfirmButton}
-                onPress={deleteEditingCourse}
+                disabled={isDraft && isGradeImportBusy}
+                onPress={isDraft ? discardImportDraft : deleteEditingCourse}
               >
                 <Text style={styles.deleteConfirmButtonText}>Xóa học phần</Text>
               </TouchableOpacity>
@@ -1937,6 +2020,19 @@ export default function App() {
         <Text style={[styles.cardHeader, { color: COLORS.green, marginBottom: 12 }]}> 
           <Ionicons name="notifications-outline" size={14} color={COLORS.green} /> Hẹn giờ nhắc lịch thi
         </Text>
+
+        {!!notificationNotice && (
+          <View style={{ marginBottom: 12 }}>
+            <Text style={styles.itemSub}>{notificationNotice}</Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              onPress={() => requestSystemNotifications?.(true)}
+              style={{ paddingVertical: 8 }}
+            >
+              <Text style={[styles.backLinkText, styles.backLinkGreen]}>Bật thông báo Android</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {activeReminders.map((reminder) => (
           <View
@@ -2348,6 +2444,21 @@ export default function App() {
           <TouchableOpacity style={styles.mainActionBtn} onPress={acknowledgeReminder} disabled={isSavingReminder}>
             <Text style={styles.mainActionText}>{isSavingReminder ? 'Đang lưu...' : '✓ Đã nhận thông báo & Sẵn sàng thi'}</Text>
           </TouchableOpacity>
+          {systemEnabled && getReminderAlarmStatus(reminder) === 'due' && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={isSavingReminder}
+              style={{ alignSelf: 'center', padding: 10 }}
+              onPress={async () => {
+                if (await snoozeReminder10m(reminder.id)) setCurrentScreen(10);
+              }}
+            >
+              <Text style={[styles.backLinkText, styles.backLinkGreen]}>Báo lại 10 phút</Text>
+            </TouchableOpacity>
+          )}
+          {!!shadeReminderError && (
+            <Text style={{ color: COLORS.danger, marginTop: 8 }}>{shadeReminderError}</Text>
+          )}
         </View>
       </ScrollView>
     );
@@ -2406,6 +2517,14 @@ export default function App() {
       {currentScreen === 4 && renderScreen4SemesterManage()}
       {currentScreen === 5 && renderScreen5SemesterDetail()}
       {currentScreen === 6 && renderScreen6SubjectList()}
+      {currentScreen === 6 && gradeImportPreview && (
+        <GradeImportPreview
+          preview={gradeImportPreview}
+          busy={isGradeImportBusy}
+          onClose={closeGradeImportPreview}
+          onMap={mapGradeImportColumns}
+        />
+      )}
       {currentScreen === 7 && renderScreen7AddCourse()}
       {currentScreen === 8 && renderScreen8EditCourseAndGrade()}
       {currentScreen === 9 && renderScreen9Calculator()}

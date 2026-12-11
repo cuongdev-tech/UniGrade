@@ -1,6 +1,6 @@
 // Model bảng semesters — ánh xạ giữa document Firestore và object dùng trong app.
 import { firstValue } from './utils';
-import { getCourseGradeTotal, hasFinalSemesterGpa } from '../services/gradeService';
+import { getCourseGradeTotal, hasFinalSemesterGpa, parseCourseCredits } from '../services/gradeService';
 
 // Tên field theo ERD (8 field).
 export const FIELDS = [
@@ -88,7 +88,9 @@ export const canConfirmSemester = (status, courses = []) =>
   normalizeStatus(status) !== 'Hoàn thành' &&
   courses.length > 0 &&
   courses.every((course) =>
-    (course?.status === 'passed' || course?.status === 'failed') && getCourseGradeTotal(course) !== null
+    (course?.status === 'passed' || course?.status === 'failed')
+    && getCourseGradeTotal(course) !== null
+    && parseCourseCredits(course.credits) !== null
   );
 
 export const fromFirestore = (snapshot) => {

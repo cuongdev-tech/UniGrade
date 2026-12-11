@@ -5,10 +5,16 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "plugins": ["expo-notifications"],
+    "splash": {
+      "backgroundColor": "#F8FAFC"
+    },
     "ios": {
       "supportsTablet": true
     },
     "android": {
+      "package": "com.project.unigrade",
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "adaptiveIcon": {
         "backgroundColor": "#2563EB"
       }

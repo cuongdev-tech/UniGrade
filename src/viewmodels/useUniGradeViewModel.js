@@ -29,6 +29,7 @@ import {
   upsertForecastRecord,
 } from '../repositories/firebaseRepository';
 import { getFirebaseServices } from '../firebase';
+import { useSystemExamNotifications } from '../hooks/useSystemExamNotifications';
 import {
   parseGradeValue,
   parseDecimalValue,
@@ -53,7 +54,6 @@ import {
   buildCourseFromImportRow,
   buildSemesterId,
   parseSemesterLabel,
-  IMPORT_REQUIRED_COLUMNS_MESSAGE,
 } from '../services/gradeImportService';
 import {
   getReminderAvailability,
@@ -68,7 +68,6 @@ import {
 } from '../services/reminderService';
 import {
   getAddCoursePreview,
-  getCourseImportBlocker,
   getCpaCourses,
 } from '../services/retakeService';
 import { getRemainingFinalWeight, getWhatIfForecast } from '../services/forecastService';
@@ -93,6 +92,7 @@ export function useUniGradeViewModel() {
   const [firebaseUser, setFirebaseUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [isWorkspaceLoading, setIsWorkspaceLoading] = useState(true);
+  const [workspaceOwnerId, setWorkspaceOwnerId] = useState(null);
   const [isAuthBusy, setIsAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
@@ -187,6 +187,28 @@ export function useUniGradeViewModel() {
   const [gradeImportMessage, setGradeImportMessage] = useState('');
   const [gradeImportMessageType, setGradeImportMessageType] = useState('success');
   const gradeImportMessageTimer = useRef(null);
+  const draftStorageKey = firebaseUser ? `unigrade.grade-drafts.${firebaseUser.uid}` : null;
+  const [draftStore, setDraftStore] = useState(null);
+  const [editingImportDraft, setEditingImportDraft] = useState(null);
+  const [draftSemester, setDraftSemester] = useState('');
+  const [importDraftError, setImportDraftError] = useState('');
+  const importDrafts = draftStore?.key === draftStorageKey ? draftStore.items : [];
+  useEffect(() => {
+    let active = true;
+    setEditingImportDraft(null);
+    if (!draftStorageKey) return undefined;
+    AsyncStorage.getItem(draftStorageKey).then((data) => {
+      const items = JSON.parse(data || '[]');
+      if (active) setDraftStore({ key: draftStorageKey, items: Array.isArray(items) ? items : [] });
+    }).catch(() => {
+      if (active) setDraftStore({ key: draftStorageKey, items: [] });
+    });
+    return () => { active = false; };
+  }, [draftStorageKey]);
+
+  const [gradeImportPreview, setGradeImportPreview] = useState(null);
+  const [isGradeImportBusy, setIsGradeImportBusy] = useState(false);
+  const gradeImportBusy = useRef(false);
   const [courseActionNotice, setCourseActionNotice] = useState(null);
   const courseActionNoticeTimer = useRef(null);
   const [semesters, setSemesters] = useState([]);
@@ -268,7 +290,20 @@ export function useUniGradeViewModel() {
     (reminder) => !reminder.isAcknowledged && !isReminderBeforeToday(reminder)
   );
 
-  const canShowReminderShade = Boolean(firebaseUser && currentScreen > 2 && currentScreen !== 12);
+  const openReminderDetail = useCallback((reminder) => {
+    closeShade();
+    setSelectedReminderId(reminder.id);
+    setCurrentScreen(13);
+  }, [closeShade]);
+  const { systemEnabled, notificationNotice, requestSystemNotifications } = useSystemExamNotifications({
+    uid: firebaseUser?.uid,
+    authResolved: Boolean(firebaseUser) || !isWorkspaceLoading,
+    ready: Boolean(firebaseUser && workspaceOwnerId === firebaseUser.uid && !isWorkspaceLoading),
+    reminders: gradeRelevantReminders,
+    onOpen: openReminderDetail,
+  });
+
+  const canShowReminderShade = Boolean(firebaseUser && currentScreen > 2 && currentScreen !== 12 && !systemEnabled);
   const openReminderShade = useCallback(() => {
     if (!canShowReminderShade || shadeReminderIdRef.current) return;
     const due = findAlarmToAutoShow(gradeRelevantReminders);
@@ -323,13 +358,16 @@ export function useUniGradeViewModel() {
 
   useEffect(() => {
     let unsubscribe;
+    let authRevision = 0;
     try {
       const { auth } = getFirebaseServices();
       unsubscribe = onAuthStateChanged(auth, async (user) => {
+        const revision = ++authRevision;
         setFirebaseUser(user);
         setAuthError('');
         setAuthNotice('');
         if (!user) {
+          setWorkspaceOwnerId(null);
           setProfile(null);
           setSemesters([]);
           setSubjects([]);
@@ -345,6 +383,7 @@ export function useUniGradeViewModel() {
         setOperationError('');
         try {
           const workspace = await loadUserWorkspace(user.uid, user);
+          if (revision !== authRevision) return;
           setProfile(workspace.profile);
           setSemesters(workspace.semesters);
           setSubjects(workspace.courses);
@@ -358,11 +397,13 @@ export function useUniGradeViewModel() {
             [...workspace.semesters].sort(compareSemesters).slice(-1)[0]?.id || ''
           );
           setCurrentScreen(3);
+          setWorkspaceOwnerId(user.uid);
         } catch (error) {
+          if (revision !== authRevision) return;
           setOperationError(getFirebaseErrorMessage(error));
           setCurrentScreen(1);
         } finally {
-          setIsWorkspaceLoading(false);
+          if (revision === authRevision) setIsWorkspaceLoading(false);
         }
       });
     } catch (error) {
@@ -370,7 +411,10 @@ export function useUniGradeViewModel() {
       setIsWorkspaceLoading(false);
     }
 
-    return () => unsubscribe?.();
+    return () => {
+      authRevision += 1;
+      unsubscribe?.();
+    };
   }, []);
 
   useEffect(() => {
@@ -473,6 +517,7 @@ export function useUniGradeViewModel() {
       setSemesters(workspace.semesters);
       setSubjects(workspace.courses);
       setReminders(workspace.reminders);
+      setWorkspaceOwnerId(credential.user.uid);
       setSelectedSemesterId(
         [...workspace.semesters].sort(compareSemesters).slice(-1)[0]?.id || ''
       );
@@ -769,7 +814,7 @@ export function useUniGradeViewModel() {
     }
     setSelectedCourseId(sub.id);
     setEditCourseName(sub.name);
-    setEditCourseCredits(String(sub.credits));
+    setEditCourseCredits(parseCourseCredits(sub.credits)?.toString() ?? '');
     const weights = { ...sub.weights };
     setEditCourseWeights(weights);
     setEditCourseGrades(clearZeroWeightGrades({
@@ -788,7 +833,8 @@ export function useUniGradeViewModel() {
     if (editWeightTotal !== 100) return;
 
     const savedCourseName = editCourseName.trim() || editingCourse.name;
-    const credits = parseCourseCredits(editCourseCredits);
+    const credits = parseCourseCredits(editCourseCredits)
+      ?? (editingCourse.credits === 0 && !editCourseCredits.trim() ? 0 : null);
     const weights = { ...editCourseWeights };
     const grades = editedGrades;
     if (credits === null || Object.values(grades).some(isGradeValueInvalid)) return;
@@ -1185,11 +1231,6 @@ export function useUniGradeViewModel() {
   }, [reminderCourseOptionKey, newReminder.courseId, newReminder.type]);
 
   // ----- Helper cho luồng nhắc thi & hồ sơ (Màn 10, 11, 13, 14) -----
-  const openReminderDetail = (reminder) => {
-    setSelectedReminderId(reminder.id);
-    setCurrentScreen(13);
-  };
-
   const saveNewReminder = async () => {
     if (reminderWritePending.current) return;
     const selectedOption = reminderCourseOptions.find(
@@ -1282,6 +1323,7 @@ export function useUniGradeViewModel() {
       alarmTime: '',
     });
     setCurrentScreen(10);
+    void requestSystemNotifications?.();
   };
 
   const exportGradeData = () => {
@@ -1293,7 +1335,7 @@ export function useUniGradeViewModel() {
       return [
         item.semester,
         item.name,
-        item.credits,
+        parseCourseCredits(item.credits) ?? '',
         buildGradeFormula(item.weights),
         scoreCell(item.cc),
         scoreCell(item.gk),
@@ -1327,9 +1369,10 @@ export function useUniGradeViewModel() {
   };
 
   const importGradesFromFile = async () => {
+    if (gradeImportBusy.current || !firebaseUser) return;
+    gradeImportBusy.current = true;
+    setIsGradeImportBusy(true);
     clearGradeImportMessage();
-    const createdSemesters = [];
-    const createdSubjects = [];
     try {
       const selection = await DocumentPicker.getDocumentAsync({
         type: [
@@ -1363,24 +1406,176 @@ export function useUniGradeViewModel() {
             });
       const binaryType = isWeb ? 'array' : 'base64';
       const rows = readGradeImportRows(workbookData, isCsv ? 'string' : binaryType);
-      if (!rows) {
+      if (!rows?.some((row) => row.some((value) => String(value ?? '').trim()))) {
         showGradeImportMessage('File không có bảng điểm để nhập.', 'error');
         return;
       }
 
+      if (getFirebaseServices().auth?.currentUser?.uid !== firebaseUser.uid) return;
       const importResult = parseGradeSheet(rows, subjects);
       if (importResult.headerRowIndex === -1) {
-        const missingColumns = importResult.missingColumns || [];
-        const missingText = missingColumns.length > 0
-          ? `File thiếu cột: ${missingColumns.join(', ')}. `
-          : '';
-        showGradeImportMessage(
-          `${missingText}${IMPORT_REQUIRED_COLUMNS_MESSAGE}`,
-          'error'
-        );
+        setGradeImportPreview({ rows, userId: firebaseUser.uid });
         return;
       }
+      await stageGradeImport(importResult);
+    } catch (error) {
+      showGradeImportMessage(
+        `Không thể đọc file bảng điểm: ${error instanceof Error ? error.message : 'Lỗi không xác định.'}`,
+        'error'
+      );
+    } finally {
+      gradeImportBusy.current = false;
+      setIsGradeImportBusy(false);
+    }
+  };
 
+  const closeGradeImportPreview = () => {
+    if (!gradeImportBusy.current) setGradeImportPreview(null);
+  };
+
+  const mapGradeImportColumns = async (columns, skipHeader) => {
+    if (gradeImportBusy.current || !gradeImportPreview) return;
+    if (getFirebaseServices().auth?.currentUser?.uid !== gradeImportPreview.userId) {
+      setGradeImportPreview(null);
+      return;
+    }
+    const rows = [...gradeImportPreview.rows];
+    const firstRow = rows.findIndex((row) => row.some((value) => String(value ?? '').trim()));
+    if (firstRow === -1) return;
+    const headers = [];
+    for (const [index, label] of Object.entries(columns)) headers[Number(index)] = label;
+    rows.splice(firstRow, skipHeader ? 1 : 0, Array.from(headers, (value) => value ?? ''));
+    const rowOffset = skipHeader ? 0 : 1;
+    const plan = parseGradeSheet(rows, subjects, { rowOffset, headerOverride: firstRow });
+    gradeImportBusy.current = true;
+    setIsGradeImportBusy(true);
+    setGradeImportPreview(null);
+    try {
+      await stageGradeImport(plan);
+    } finally {
+      gradeImportBusy.current = false;
+      setIsGradeImportBusy(false);
+    }
+  };
+
+  const persistImportDrafts = async (items) => {
+    await AsyncStorage.setItem(draftStorageKey, JSON.stringify(items));
+    setDraftStore({ key: draftStorageKey, items });
+  };
+
+  const stageGradeImport = async (plan) => {
+    try {
+      if (plan.rowsToAssign.length > 0) {
+        const stored = draftStore?.key === draftStorageKey ? importDrafts
+          : JSON.parse((await AsyncStorage.getItem(draftStorageKey)) || '[]');
+        const importId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+        await persistImportDrafts([...stored, ...plan.rowsToAssign.map((row) => ({
+          ...row,
+          id: `${importId}-${row.rowNumber}`,
+        }))]);
+      }
+      await saveGradeImport(plan, plan.rowsToAssign.length);
+    } catch (error) {
+      showGradeImportMessage(`Không thể lưu học phần: ${getFirebaseErrorMessage(error)}`, 'error');
+    }
+  };
+
+  const openImportDraft = (draft) => {
+    setImportDraftError('');
+    setEditingImportDraft(draft);
+    setEditCourseName(draft.name);
+    setEditCourseCredits(String(draft.credits ?? ''));
+    setEditCourseWeights({ cc: '', gk: '', ck: '', ...draft.weights });
+    setEditCourseGrades({ cc: '', gk: '', ck: '', ...draft.grades });
+    setDraftSemester(draft.semesterInfo ? `Học kỳ ${draft.semesterInfo.term} (${draft.semesterInfo.year})` : '');
+    setCurrentScreen(8);
+  };
+  const closeImportDraft = () => {
+    if (!gradeImportBusy.current) {
+      setEditingImportDraft(null);
+      setCurrentScreen(6);
+    }
+  };
+
+  const discardImportDraft = async () => {
+    if (!editingImportDraft || gradeImportBusy.current) return;
+    gradeImportBusy.current = true;
+    setIsGradeImportBusy(true);
+    try {
+      await persistImportDrafts(importDrafts.filter((item) => item.id !== editingImportDraft.id));
+      setIsDeleteCourseDialogVisible(false);
+      setEditingImportDraft(null);
+      setCurrentScreen(6);
+    } catch {
+      setIsDeleteCourseDialogVisible(false);
+      setImportDraftError('Không thể xóa học phần trên thiết bị này.');
+    } finally {
+      gradeImportBusy.current = false;
+      setIsGradeImportBusy(false);
+    }
+  };
+
+  const saveImportDraft = async (form) => {
+    if (gradeImportBusy.current || !editingImportDraft || !firebaseUser
+      || getFirebaseServices().auth?.currentUser?.uid !== firebaseUser.uid) return;
+    setImportDraftError('');
+    const semesterInfo = parseSemesterLabel(form.semester);
+    if (!form.name.trim() || !semesterInfo) {
+      setImportDraftError('Nhập tên môn và học kỳ hợp lệ, ví dụ HK2 (2025–2026).');
+      return;
+    }
+    const anyWeight = Object.values(form.weights).some((value) => value.trim());
+    if (anyWeight && (Object.values(form.weights).some((value) => value.trim() && parseDecimalValue(value) === null)
+      || getCourseWeightTotal(form.weights) !== 100)) {
+      setImportDraftError('Trọng số phải là số không âm và cộng đủ 100%.');
+      return;
+    }
+    const draft = editingImportDraft;
+    const plan = parseGradeSheet([
+      ['Tên môn', 'Mã môn', 'Học kỳ', 'Số TC', 'Trọng số', 'CC', 'GK', 'CK', 'Thang 10', 'Thang 4', 'Điểm chữ'],
+      [form.name, draft.code, form.semester, form.credits, anyWeight ? buildGradeFormula(form.weights) : '',
+        form.grades.cc, form.grades.gk, form.grades.ck, draft.total10, draft.total4, draft.letter],
+    ], subjects, { headerOverride: 0, assignments: { 2: { name: form.name, subjectId: form.subjectId } } });
+    if (plan.invalidRows.length) {
+      setImportDraftError(`Giá trị không hợp lệ: ${plan.invalidRows[0].fields.join(', ')}.`);
+      return;
+    }
+    if (plan.rowsToAssign.length) {
+      setImportDraftError(plan.rowsToAssign.some((row) => !row.needsCourse && !row.weights)
+        ? 'Bổ sung trọng số hợp lệ trước khi lưu điểm cho học phần mới.'
+        : 'Có nhiều học phần trùng tên. Chọn học kỳ hoặc dùng tên môn khác để xác định đúng học phần.');
+      return;
+    }
+    if (!plan.newCourses.length && !getImportedSubjectIds(plan).size) {
+      setImportDraftError('Môn này đã có. Bổ sung ít nhất một giá trị cần cập nhật.');
+      return;
+    }
+    if (plan.newCourses.length && (!parseCourseCredits(form.credits) || !anyWeight)) {
+      setImportDraftError('Bổ sung số tín chỉ (1–20) và trọng số trước khi lưu học phần mới.');
+      return;
+    }
+    gradeImportBusy.current = true;
+    setIsGradeImportBusy(true);
+    try {
+      if (await saveGradeImport(plan)) {
+        await persistImportDrafts(importDrafts.filter((item) => item.id !== draft.id));
+        setEditingImportDraft(null);
+        setCurrentScreen(6);
+      } else {
+        setImportDraftError('Chưa lưu được học phần. Xem thông báo ở danh sách Môn học để biết chi tiết.');
+      }
+    } catch {
+      setImportDraftError('Học phần đã được lưu. Thẻ chưa đủ thông tin vẫn còn trên thiết bị.');
+    } finally {
+      gradeImportBusy.current = false;
+      setIsGradeImportBusy(false);
+    }
+  };
+
+  const saveGradeImport = async (importResult, draftCount = 0) => {
+    const createdSemesters = [];
+    const createdSubjects = [];
+    try {
       const importedSubjectIds = getImportedSubjectIds(importResult);
       const newCourseRows = importResult.newCourses || [];
       const invalidRows = importResult.invalidRows;
@@ -1390,9 +1585,11 @@ export function useUniGradeViewModel() {
       const invalidMessage = invalidDetails
         ? ` Dữ liệu không hợp lệ: ${invalidDetails}${invalidRows.length > 3 ? ` và ${invalidRows.length - 3} dòng khác` : ''}.`
         : '';
-      if (importedSubjectIds.size === 0 && newCourseRows.length === 0) {
+      if (!draftCount && importedSubjectIds.size === 0 && newCourseRows.length === 0) {
         showGradeImportMessage(
-          invalidMessage.trim() || 'Không có dữ liệu hợp lệ để nhập. Kiểm tra học kỳ, tên môn, số tín chỉ và điểm trong file.',
+          [invalidMessage.trim(), importResult.rowsToAssign.length
+            ? `${importResult.rowsToAssign.length} dòng chưa xác định được học kỳ hoặc môn.` : ''].filter(Boolean).join(' ')
+            || 'Không có dữ liệu mới hợp lệ để nhập.',
           'error'
         );
         return;
@@ -1412,28 +1609,7 @@ export function useUniGradeViewModel() {
         if (label) semesterByCanonical.set(label.canonical, semester);
       });
 
-      const importedCoursesToValidate = newCourseRows.flatMap((row) => {
-        const info = row.semesterInfo;
-        const semesterId = buildSemesterId(info);
-        const semester = semesterByCanonical.get(info.canonical)
-          || semesters.find((item) => item.id === semesterId);
-        if (semester && lockedSemesterIds.has(semester.id)) return [];
-        return [buildCourseFromImportRow(row, semester || {
-          id: semesterId,
-          rawName: `Học kỳ ${info.term}`,
-          year: `${info.startYear} - ${info.endYear}`,
-          status: 'Đang học',
-        })];
-      });
-      const importBlocker = getCourseImportBlocker(subjects, importedCoursesToValidate);
-      if (importBlocker) {
-        showGradeImportMessage(
-          `Không thể nhập file bảng điểm: ${importBlocker.preview.message} Toàn bộ file đã bị hủy, chưa có thay đổi nào được lưu.`,
-          'error'
-        );
-        return;
-      }
-
+      const blockedCourses = [];
       let lockedSkippedCount = 0;
       for (const row of newCourseRows) {
         const info = row.semesterInfo;
@@ -1443,6 +1619,15 @@ export function useUniGradeViewModel() {
           || semesters.find((item) => item.id === semesterId);
         if (semester && lockedSemesterIds.has(semester.id)) {
           lockedSkippedCount += 1;
+          continue;
+        }
+        const importPreview = getAddCoursePreview({
+          courses: [...subjects, ...createdSubjects],
+          name: row.name,
+          semesterId: semester?.id ?? semesterId,
+        });
+        if (importPreview.kind === 'blocked') {
+          blockedCourses.push(importPreview.message);
           continue;
         }
         if (!semester) {
@@ -1459,12 +1644,6 @@ export function useUniGradeViewModel() {
         }
 
         const newCourse = buildCourseFromImportRow(row, semester);
-        // Nhập Excel gặp môn đã trượt trước đó -> tự nối thành học lại để GPA tích lũy thay điểm F.
-        const importPreview = getAddCoursePreview({
-          courses: [...subjects, ...createdSubjects],
-          name: newCourse.name,
-          semesterId: semester.id,
-        });
         if (importPreview.kind === 'retake') {
           newCourse.retakeOf = importPreview.latest.id;
           newCourse.attemptNo = importPreview.attemptNo;
@@ -1476,6 +1655,7 @@ export function useUniGradeViewModel() {
         ]);
         newCourse.id = created.id;
         newCourse.courseId = created.catalogId;
+        newCourse.credits = created.credits ?? newCourse.credits;
         createdSubjects.push(newCourse);
       }
 
@@ -1492,7 +1672,7 @@ export function useUniGradeViewModel() {
         })
       );
       const lockedImportedCount = importedSubjectIds.size - editableImportedIds.size;
-      const creditsOnlyCount = [...editableImportedIds].filter((id) => !importedGradeIds.has(id)).length;
+      const informationUpdateCount = [...editableImportedIds].filter((id) => !importedGradeIds.has(id)).length;
 
       const updatedSubjects = applyImportedGrades(subjects, importResult);
       // Giữ nguyên môn thuộc kỳ đã xác nhận (không ghi đè điểm đã khóa).
@@ -1507,12 +1687,13 @@ export function useUniGradeViewModel() {
       const enrollmentIds = editableUpdates.length > 0 || remindersToDelete.length > 0
         ? await updateCourseRecords(editableUpdates, remindersToDelete)
         : new Map();
-      setSubjects([
-        ...nextSubjects.map((subject) => enrollmentIds.has(subject.id)
+      const savedSubjects = new Map(editableUpdates.map((subject) => [
+        subject.id,
+        enrollmentIds.has(subject.id)
           ? { ...subject, enrollmentDocumentId: enrollmentIds.get(subject.id) }
-          : subject),
-        ...createdSubjects,
-      ]);
+          : subject,
+      ]));
+      setSubjects((current) => [...current.map((subject) => savedSubjects.get(subject.id) || subject), ...createdSubjects]);
       if (remindersToDelete.length > 0) {
         const deletedReminderIds = new Set(remindersToDelete.map((reminder) => reminder.id));
         const remainingReminders = reminders.filter(
@@ -1532,8 +1713,8 @@ export function useUniGradeViewModel() {
         const editableGradeCount = [...importedGradeIds].filter((id) => editableImportedIds.has(id)).length;
         if (editableGradeCount > 0) summaryParts.push(`Đã nhập điểm cho ${editableGradeCount} môn`);
       }
-      if (creditsOnlyCount > 0) {
-        summaryParts.push(`Đã cập nhật tín chỉ cho ${creditsOnlyCount} môn`);
+      if (informationUpdateCount > 0) {
+        summaryParts.push(`Đã cập nhật thông tin cho ${informationUpdateCount} môn`);
       }
       if (remindersToDelete.length > 0) {
         summaryParts.push(`Đã gỡ ${remindersToDelete.length} lịch nhắc thi đã hết tác dụng`);
@@ -1551,6 +1732,12 @@ export function useUniGradeViewModel() {
       if (lockedSkippedCount > 0) {
         summaryParts.push(`Bỏ qua ${lockedSkippedCount} môn mới thuộc học kỳ đã xác nhận`);
       }
+      if (blockedCourses.length > 0) {
+        summaryParts.push(`Bỏ qua ${blockedCourses.length} môn không thể thêm. ${blockedCourses[0]}`);
+      }
+      if (draftCount > 0) {
+        summaryParts.push(`Đã lưu ${draftCount} học phần chưa đủ thông tin`);
+      }
       const importSummary = summaryParts.length > 0
         ? `${summaryParts.join(', ')}.`
         : 'Không có thay đổi nào được ghi.';
@@ -1558,6 +1745,7 @@ export function useUniGradeViewModel() {
         `${importSummary}${importResult.skippedRows ? ` Bỏ qua ${importResult.skippedRows} dòng không khớp hoặc không hợp lệ.` : ''}${invalidMessage}`,
         'success'
       );
+      return editableUpdates.length > 0 || createdSubjects.length > 0;
     } catch (error) {
       // Giữ lại các học kỳ/học phần đã tạo thành công trước khi lỗi để không lệch với Firestore.
       if (createdSemesters.length > 0) {
@@ -1623,6 +1811,9 @@ export function useUniGradeViewModel() {
     shadeReminderError,
     closeShade,
     snoozeReminder10m,
+    systemEnabled,
+    notificationNotice,
+    requestSystemNotifications,
     shadePanResponder,
     semesterYearQuery,
     setSemesterYearQuery,
@@ -1761,5 +1952,18 @@ export function useUniGradeViewModel() {
     saveNewReminder,
     exportGradeData,
     importGradesFromFile,
+    gradeImportPreview,
+    isGradeImportBusy,
+    closeGradeImportPreview,
+    importDrafts,
+    editingImportDraft,
+    draftSemester,
+    setDraftSemester,
+    importDraftError,
+    openImportDraft,
+    closeImportDraft,
+    saveImportDraft,
+    discardImportDraft,
+    mapGradeImportColumns,
   };
 }

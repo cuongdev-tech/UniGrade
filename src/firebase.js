@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, getReactNativePersistence, initializeAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore } from 'firebase/firestore';
 import { Platform } from 'react-native';
 
 const firebaseConfig = {
@@ -39,5 +39,8 @@ export function getFirebaseServices() {
     }
   }
 
-  return { auth, db: getFirestore(app) };
+  const db = Platform.OS === 'android'
+    ? initializeFirestore(app, { experimentalForceLongPolling: true })
+    : getFirestore(app);
+  return { auth, db };
 }

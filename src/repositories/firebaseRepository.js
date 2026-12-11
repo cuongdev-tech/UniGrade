@@ -9,6 +9,7 @@
 //   exam_reminders     – lịch nhắc thi gắn với lần học
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -372,8 +373,6 @@ export async function acknowledgeReminderRecord(reminderId) {
   await updateDoc(doc(db, 'exam_reminders', reminderId), { user_id: uid, is_acknowledged: true });
 }
 
-// "Báo lại 10p": chỉ dời giờ báo thức, giữ nguyên lịch nhắc trong database
-// và giữ is_acknowledged = false để khay tự bật lại sau 10 phút.
 export async function updateReminderAlarmRecord(reminderId, alarmDateIso, alarmTime) {
   if (!reminderId) throw new Error('Thiếu mã lịch nhắc để báo lại.');
   const { db } = getFirebaseServices();
@@ -385,6 +384,19 @@ export async function updateReminderAlarmRecord(reminderId, alarmDateIso, alarmT
     alarm_time: alarmTime,    // HH:MM
     is_acknowledged: false,
   });
+}
+
+export async function updateReminderRecord(reminder) {
+  const { db } = getFirebaseServices();
+  const uid = getCurrentUid();
+  if (!uid) throw new Error('Chưa đăng nhập nên không cập nhật được lịch nhắc.');
+  await updateDoc(doc(db, 'exam_reminders', reminder.id), reminderModel.toFirestore(reminder.id, uid, reminder));
+}
+
+export async function deleteReminderRecord(reminderId) {
+  const { db } = getFirebaseServices();
+  if (!getCurrentUid()) throw new Error('Chưa đăng nhập nên không xóa được lịch nhắc.');
+  await deleteDoc(doc(db, 'exam_reminders', reminderId));
 }
 
 // ---------- DỰ BÁO ĐIỂM (WHAT-IF) ----------

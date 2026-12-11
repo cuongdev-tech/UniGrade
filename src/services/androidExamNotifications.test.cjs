@@ -89,6 +89,26 @@ test('skips past alarms, denied permissions and superseded syncs', async () => {
   assert.deepEqual(events, []);
 });
 
+test('removes a deleted alarm and allows scheduling the same exam again', async () => {
+  const { scheduled, events, sync } = setup();
+  await sync([makeReminder()]);
+  await sync([]);
+  assert.equal(scheduled.size, 0);
+  await sync([makeReminder(30)]);
+  assert.equal(scheduled.size, 1);
+  assert.deepEqual(events, ['schedule', 'cancel', 'schedule']);
+});
+
+test('replaces notification content when exam details change at the same alarm time', async () => {
+  const { scheduled, events, sync } = setup();
+  const reminder = makeReminder();
+  await sync([reminder]);
+  await sync([{ ...reminder, type: 'mid', room: 'B202' }]);
+  assert.equal(scheduled.size, 1);
+  assert.match([...scheduled.values()][0].content.body, /B202/);
+  assert.deepEqual(events, ['schedule', 'cancel', 'schedule']);
+});
+
 test('keeps a valid alarm if Android has delayed its delivery past the scheduled time', async (t) => {
   const { events, scheduled, sync } = setup();
   const reminder = makeReminder();

@@ -267,7 +267,8 @@ export default function App() {
     profile,
     setProfile,
     isWorkspaceLoading,
-    setIsWorkspaceLoading,
+    connectionError,
+    retryFirebaseConnection,
     isAuthBusy,
     setIsAuthBusy,
     authError,
@@ -391,6 +392,12 @@ export default function App() {
     newReminder,
     setNewReminder,
     reminderFormError,
+    reminderEdit,
+    setReminderEdit,
+    editingReminder,
+    reminderEditAvailability,
+    openReminderEdit,
+    saveReminderEdit,
     setReminderFormError,
     isSavingReminder,
     profileNotice,
@@ -454,6 +461,7 @@ export default function App() {
     importDrafts,
     editingImportDraft,
     draftSemester,
+    draftSemesterLockError,
     setDraftSemester,
     importDraftError,
     openImportDraft,
@@ -541,7 +549,25 @@ export default function App() {
           </Text>
         )}
         {isWorkspaceLoading && (
-          <Text style={{ color: COLORS.textMuted, fontSize: 12, marginTop: 10 }}>Đang kết nối Firebase...</Text>
+          <Text style={{ color: COLORS.textMuted, fontSize: 12, marginTop: 10 }}>
+            {firebaseUser ? 'Đang tải bảng điểm từ Firestore...' : 'Đang kiểm tra phiên đăng nhập...'}
+          </Text>
+        )}
+        {!!connectionError && (
+          <View style={{ marginTop: 10 }}>
+            <Text style={{ color: COLORS.danger, fontSize: 12, fontWeight: '600' }}>
+              {connectionError}
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              disabled={isAuthBusy || isWorkspaceLoading}
+              onPress={retryFirebaseConnection}
+            >
+              <Text style={{ color: COLORS.blue, fontSize: 13, fontWeight: '600', paddingVertical: 8 }}>
+                Thử kết nối lại
+              </Text>
+            </TouchableOpacity>
+          </View>
         )}
 
         <TouchableOpacity
@@ -1129,7 +1155,13 @@ export default function App() {
   // MÀN HÌNH 6: DANH SÁCH MÔN & TÌM KIẾM (THÀNH VIÊN 2 - MÀU TÍM)
   // ==========================================================================
   const renderScreen6SubjectList = () => {
+    const showIncompleteCourses = selectedStatusFilter === 'incomplete';
+    const showAllSemesters = selectedSemesterFilter === 'all';
+    const showImportDrafts = showAllSemesters && (showIncompleteCourses || selectedStatusFilter === 'all');
     const query = subjectSearchQuery.trim().toLocaleLowerCase();
+    const visibleImportDrafts = showAllSemesters ? importDrafts.filter((draft) =>
+      !query || (draft.name || 'Chưa đặt tên môn').toLocaleLowerCase().includes(query)
+    ) : [];
     const semesterSubjects = subjects.filter((subject) => {
       const matchesQuery =
         !query ||
@@ -1255,21 +1287,25 @@ export default function App() {
 
         <View style={styles.subjectStatusFilters}>
           {[
-            { key: 'all', label: 'Tất cả', count: semesterSubjects.length },
+            { key: 'all', label: 'Tất cả', count: semesterSubjects.length + visibleImportDrafts.length },
             { key: 'passed', label: 'Đã đạt', count: semesterSubjects.filter((item) => item.status === 'passed').length },
             { key: 'pending', label: 'Chờ điểm', count: semesterSubjects.filter((item) => item.status === 'pending').length },
+            { key: 'incomplete', label: 'Chưa đủ thông tin', count: showAllSemesters ? importDrafts.length : 0 },
           ].map((filter) => {
             const active = selectedStatusFilter === filter.key;
             return (
               <TouchableOpacity
                 key={filter.key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
                 style={[
                   styles.subjectStatusChip,
+                  filter.key === 'incomplete' && { flex: 1.6 },
                   active && styles.subjectStatusChipActive,
                 ]}
                 onPress={() => setSelectedStatusFilter(filter.key)}
               >
-                <Text style={[styles.subjectStatusChipText, active && styles.subjectStatusChipTextActive]}>
+                <Text style={[styles.subjectStatusChipText, { textAlign: 'center' }, active && styles.subjectStatusChipTextActive]}>
                   {filter.label} ({filter.count})
                 </Text>
               </TouchableOpacity>
@@ -1326,16 +1362,25 @@ export default function App() {
           </Text>
         )}
 
-        {importDrafts.length > 0 && (
+        {showImportDrafts && (showIncompleteCourses || visibleImportDrafts.length > 0) && (
           <View>
-            <Text style={styles.sectionTitle}>Học phần chưa đủ thông tin ({importDrafts.length})</Text>
-            <Text style={styles.importGradesHint}>Học phần chưa đủ thông tin chưa được tính vào GPA.</Text>
-            {importDrafts.map((draft) => (
+            {!showIncompleteCourses && (
+              <Text style={styles.sectionTitle}>Học phần chưa đủ thông tin ({visibleImportDrafts.length})</Text>
+            )}
+            <Text style={styles.importGradesHint}>
+              {importDrafts.length
+                ? 'Học phần chưa đủ thông tin chưa được tính vào GPA.'
+                : 'Hiện không có học phần nhập từ file cần bổ sung thông tin.'}
+            </Text>
+            {visibleImportDrafts.map((draft) => (
               <ImportDraftCard key={draft.id} draft={draft} onEdit={() => { setShowDraftSemesters(false); openImportDraft(draft); }} />
             ))}
+            {importDrafts.length > 0 && visibleImportDrafts.length === 0 && (
+              <Text style={styles.itemSub}>Không tìm thấy học phần phù hợp.</Text>
+            )}
           </View>
         )}
-        {visibleSubjects.map((subject, index) => {
+        {!showIncompleteCourses && visibleSubjects.map((subject, index) => {
           const isFailed = subject.status === 'failed';
           const isPending = subject.status === 'pending';
           const badgeStyle = isFailed
@@ -1401,7 +1446,7 @@ export default function App() {
           );
         })}
 
-        {visibleSubjects.length === 0 && importDrafts.length === 0 && (
+        {!showIncompleteCourses && visibleSubjects.length === 0 && (!showImportDrafts || visibleImportDrafts.length === 0) && (
           <View style={styles.subjectCard}>
             <Text style={[styles.subjectCardMeta, { textAlign: 'center' }]}>
               Không tìm thấy môn học phù hợp.
@@ -1609,10 +1654,13 @@ export default function App() {
     const validWeights = editWeightTotal === 100 || (isMissingDraftWeights && !!targetDraftCourse);
     const validCredits = credits !== null || (!!targetDraftCourse && !editCourseCredits.trim());
     const canSaveCourse = validWeights && !hasInvalidGrade && validCredits
-      && (!isDraft || (editCourseName.trim() && draftTerm && !isGradeImportBusy));
+      && (!isDraft || (editCourseName.trim() && draftTerm && !draftSemesterLockError && !isGradeImportBusy));
+    const selectableSemesters = isDraft
+      ? semesters.filter((semester) => semester.status !== 'Hoàn thành')
+      : [];
 
     return (
-    <ScrollView contentContainerStyle={styles.bodyPadding}>
+    <ScrollView contentContainerStyle={styles.bodyPadding} keyboardShouldPersistTaps="handled">
       <TouchableOpacity style={styles.backLinkRow} onPress={isDraft ? closeImportDraft : () => setCurrentScreen(6)}>
         <Ionicons name="arrow-back" size={16} color={COLORS.purple} />
         <Text style={[styles.backLinkText, styles.backLinkPurple]}>Quay lại</Text>
@@ -1626,7 +1674,7 @@ export default function App() {
         <Text style={styles.label}>Tên môn học *</Text>
         <TextInput style={styles.input} value={editCourseName} onChangeText={setEditCourseName} />
 
-        <View style={styles.rowGap}>
+        <View style={[styles.rowGap, isDraft && showDraftSemesters && { zIndex: 50 }]}>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>Số tín chỉ (1–20)</Text>
             <TextInput
@@ -1642,34 +1690,66 @@ export default function App() {
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>Học kỳ</Text>
             {isDraft ? (
-              <>
-                <TextInput
-                  accessibilityLabel="Học kỳ"
-                  style={styles.input}
-                  value={draftSemester}
-                  onChangeText={setDraftSemester}
-                  placeholder="VD HK2 (2025–2026)"
-                />
-                <TouchableOpacity onPress={() => setShowDraftSemesters((current) => !current)}>
-                  <Text style={styles.backLinkText}>Chọn học kỳ đã có</Text>
-                </TouchableOpacity>
-              </>
+              <View style={{ position: 'relative', marginBottom: 10 }}>
+                <View style={[
+                  styles.input,
+                  { flexDirection: 'row', alignItems: 'stretch', paddingHorizontal: 0, paddingVertical: 0, marginBottom: 0 },
+                  draftSemesterLockError && { borderColor: COLORS.danger },
+                ]}>
+                  <TextInput
+                    accessibilityLabel="Học kỳ"
+                    style={{ flex: 1, minWidth: 0, fontSize: 13, paddingLeft: 10, paddingVertical: 8 }}
+                    value={draftSemester}
+                    onFocus={() => setShowDraftSemesters(false)}
+                    onChangeText={setDraftSemester}
+                    placeholder="VD HK2 (2025–2026)"
+                  />
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Chọn học kỳ đã có"
+                    accessibilityState={{ expanded: showDraftSemesters }}
+                    style={{ paddingHorizontal: 10, justifyContent: 'center' }}
+                    onPress={() => setShowDraftSemesters((current) => !current)}
+                  >
+                    <Ionicons name={showDraftSemesters ? 'chevron-up' : 'chevron-down'} size={15} color={COLORS.purple} />
+                  </TouchableOpacity>
+                </View>
+                {showDraftSemesters && (
+                  <ScrollView
+                    style={[styles.semesterDropdownMenu, { maxHeight: 180 }]}
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {selectableSemesters.length ? selectableSemesters.map((semester) => (
+                      <TouchableOpacity
+                        key={semester.id}
+                        accessibilityRole="button"
+                        style={styles.semesterDropdownOption}
+                        onPress={() => {
+                          setDraftSemester(semester.name);
+                          setShowDraftSemesters(false);
+                        }}
+                      >
+                        <Text style={styles.semesterDropdownOptionText}>{semester.name}</Text>
+                      </TouchableOpacity>
+                    )) : (
+                      <Text style={[styles.itemSub, { padding: 10 }]}>Chưa có học kỳ mở. Bạn có thể nhập kỳ mới ở trên.</Text>
+                    )}
+                  </ScrollView>
+                )}
+              </View>
             ) : (
               <View style={styles.semesterSelectButton}>
                 <Text style={[styles.semesterSelectText, { color: COLORS.textMuted }]}>{editingCourse.semester}</Text>
               </View>
             )}
+            {isDraft && !!draftSemesterLockError && (
+              <Text accessibilityLiveRegion="polite" style={{ color: COLORS.danger, fontSize: 11, marginBottom: 8 }}>
+                {draftSemesterLockError}
+              </Text>
+            )}
           </View>
         </View>
-
-        {isDraft && showDraftSemesters && semesters.filter((semester) => semester.status !== 'Hoàn thành').map((semester) => (
-          <TouchableOpacity key={semester.id} style={styles.semesterSelectButton} onPress={() => {
-            setDraftSemester(semester.name);
-            setShowDraftSemesters(false);
-          }}>
-            <Text style={styles.semesterSelectText}>{semester.name}</Text>
-          </TouchableOpacity>
-        ))}
 
         <View style={styles.rowBetween}>
           <Text style={styles.label}>Tỷ lệ trọng số (%)</Text>
@@ -2051,7 +2131,17 @@ export default function App() {
                   : getReminderAdvanceLabel(reminder.advance)}
               </Text>
             </View>
-            <Text style={{ fontSize: 11, fontWeight: '600', color: COLORS.green }}>{reminder.date} • {reminder.time}</Text>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: COLORS.green }}>{reminder.date} • {reminder.time}</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Sửa báo thức ${reminder.courseName} ${getReminderTypeLabel(reminder.type)}`}
+                onPress={() => openReminderEdit(reminder)}
+                style={{ paddingVertical: 8 }}
+              >
+                <Text style={[styles.backLinkText, styles.backLinkGreen, { fontSize: 12 }]}>Sửa</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         ))}
         {activeReminders.length === 0 && (
@@ -2466,6 +2556,89 @@ export default function App() {
     );
   };
 
+  const renderEditReminder = () => (
+    <ScrollView contentContainerStyle={styles.notificationScreenPage} keyboardShouldPersistTaps="handled">
+      <TouchableOpacity
+        style={styles.backLinkRow}
+        disabled={isSavingReminder}
+        onPress={() => {
+          setReminderEdit(null);
+          setCurrentScreen(10);
+        }}
+      >
+        <Ionicons name="arrow-back" size={16} color={COLORS.green} />
+        <Text style={[styles.backLinkText, styles.backLinkGreen]}>Quay lại</Text>
+      </TouchableOpacity>
+      <Text style={styles.screenTitle}>Sửa Lịch Nhắc Thi</Text>
+      {editingReminder ? (
+        <View style={[styles.card, { borderColor: COLORS.green }]}>
+          <Text style={styles.cardHeader}>{editingReminder.courseName}</Text>
+          <Text style={styles.label}>Loại nhắc thi *</Text>
+          <View style={styles.rowGap}>
+            {['mid', 'final'].map((type) => {
+              const selected = reminderEdit.type === type;
+              const unavailable = !reminderEditAvailability.allowedTypes.includes(type);
+              return (
+                <View key={type} style={{ flex: 1, marginBottom: 10 }}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityState={{ selected, disabled: unavailable || isSavingReminder }}
+                    disabled={unavailable || isSavingReminder}
+                    style={[styles.input, { marginBottom: 2 }, selected && { borderColor: COLORS.green, backgroundColor: COLORS.greenLight }]}
+                    onPress={() => setReminderEdit((current) => ({ ...current, type }))}
+                  >
+                    <Text style={{ color: unavailable ? COLORS.textMuted : COLORS.textDark }}>
+                      {type === 'mid' ? 'Giữa kỳ' : 'Cuối kỳ'}
+                    </Text>
+                  </TouchableOpacity>
+                  {unavailable && <Text style={styles.itemSub}>{reminderEditAvailability.unavailableReasons[type]}</Text>}
+                </View>
+              );
+            })}
+          </View>
+          {[
+            [['date', 'Ngày thi', 'DD/MM/YYYY'], ['time', 'Giờ thi', 'HH:MM']],
+            [['room', 'Phòng thi', 'VD A204']],
+            [['alarmDate', 'Ngày báo thức', 'DD/MM/YYYY'], ['alarmTime', 'Giờ báo thức', 'HH:MM']],
+          ].map((fields) => (
+            <View key={fields[0][0]} style={styles.rowGap}>
+              {fields.map(([field, label, placeholder]) => (
+                <View key={field} style={{ flex: 1 }}>
+                  <Text style={styles.label}>{label} *</Text>
+                  <TextInput
+                    accessibilityLabel={label}
+                    style={styles.input}
+                    editable={!isSavingReminder}
+                    value={reminderEdit[field]}
+                    onChangeText={(value) => setReminderEdit((current) => ({ ...current, [field]: value }))}
+                    placeholder={placeholder}
+                  />
+                </View>
+              ))}
+            </View>
+          ))}
+          {!!reminderFormError && (
+            <Text style={[styles.itemSub, { color: COLORS.danger }]}>{reminderFormError}</Text>
+          )}
+          <TouchableOpacity
+            style={[styles.primaryBtn, { backgroundColor: COLORS.green, marginTop: 14 }]}
+            disabled={isSavingReminder}
+            onPress={() => saveReminderEdit()}
+          >
+            <Text style={styles.primaryBtnText}>{isSavingReminder ? 'Đang xử lý...' : 'Cập nhật lịch'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.deleteCourseButton}
+            disabled={isSavingReminder}
+            onPress={() => saveReminderEdit(true)}
+          >
+            <Text style={styles.deleteCourseButtonText}>Xóa báo thức</Text>
+          </TouchableOpacity>
+        </View>
+      ) : <Text style={styles.itemSub}>Lịch nhắc thi này không còn khả dụng.</Text>}
+    </ScrollView>
+  );
+
   // Render màn hình tương ứng
   return (
     <SafeAreaView style={[styles.viewport, Platform.OS === 'web' && styles.webViewport]}>
@@ -2534,6 +2707,7 @@ export default function App() {
       {currentScreen === 11 && renderScreen11AddExamReminder()}
       {currentScreen === 12 && renderScreen12ForgotPassword()}
       {currentScreen === 13 && renderScreen13NotificationDetail()}
+      {currentScreen === 14 && renderEditReminder()}
 
       {/* THANH BOTTOM TAB BAR CHỈ HIỆN Ở CÁC MÀN GỐC CỦA TAB (3, 6, 9, 10) */}
       {[3, 6, 9, 10].includes(currentScreen) && (

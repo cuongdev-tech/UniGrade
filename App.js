@@ -449,6 +449,7 @@ export default function App() {
     importGradesFromFile,
     gradeImportPreview,
     isGradeImportBusy,
+    isGradeExportBusy,
     closeGradeImportPreview,
     importDrafts,
     editingImportDraft,
@@ -1171,7 +1172,7 @@ export default function App() {
             style={[styles.importGradesButton, { flex: 1, alignItems: 'center' }]}
             accessibilityRole="button"
             accessibilityLabel="Nhập điểm từ file CSV hoặc Excel"
-            disabled={isGradeImportBusy}
+            disabled={isGradeImportBusy || isGradeExportBusy}
             onPress={importGradesFromFile}
           >
             <Text style={styles.importGradesButtonText}>{isGradeImportBusy ? 'Đang xử lý…' : '⇧ Nhập điểm'}</Text>
@@ -1180,9 +1181,10 @@ export default function App() {
             style={[styles.importGradesButton, { flex: 1, alignItems: 'center' }]}
             accessibilityRole="button"
             accessibilityLabel="Xuất bảng điểm ra file CSV"
+            disabled={isGradeImportBusy || isGradeExportBusy}
             onPress={exportGradeData}
           >
-            <Text style={styles.importGradesButtonText}>⇩ Xuất điểm</Text>
+            <Text style={styles.importGradesButtonText}>{isGradeExportBusy ? 'Đang xuất…' : '⇩ Xuất điểm'}</Text>
           </TouchableOpacity>
         </View>
 

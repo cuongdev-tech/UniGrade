@@ -209,6 +209,8 @@ export function useUniGradeViewModel() {
   const [gradeImportPreview, setGradeImportPreview] = useState(null);
   const [isGradeImportBusy, setIsGradeImportBusy] = useState(false);
   const gradeImportBusy = useRef(false);
+  const [isGradeExportBusy, setIsGradeExportBusy] = useState(false);
+  const gradeExportBusy = useRef(false);
   const [courseActionNotice, setCourseActionNotice] = useState(null);
   const courseActionNoticeTimer = useRef(null);
   const [semesters, setSemesters] = useState([]);
@@ -1326,7 +1328,9 @@ export function useUniGradeViewModel() {
     void requestSystemNotifications?.();
   };
 
-  const exportGradeData = () => {
+  const exportGradeData = async () => {
+    if (gradeExportBusy.current || gradeImportBusy.current || !firebaseUser) return;
+
     const escapeCsv = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const scoreCell = (value) => (parseGradeValue(value) === null ? '' : String(value));
     const rows = subjects.map((item) => {
@@ -1351,9 +1355,10 @@ export function useUniGradeViewModel() {
       'Kỳ/Năm học,Tên môn học,Số TC,Công thức điểm,CC,GK,CK,Thang 10,Thang 4,Chữ',
       ...rows,
     ].join('\n');
+    const csvWithBom = '\uFEFF' + csv;
 
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const blob = new Blob([csvWithBom], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -1363,13 +1368,37 @@ export function useUniGradeViewModel() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
       showProfileNotice('Đã xuất file CSV.');
-    } else {
-      showProfileNotice('Đã xuất file CSV.');
+      return;
+    }
+
+    if (Platform.OS !== 'android') {
+      showGradeImportMessage('Xuất bảng điểm chưa được hỗ trợ trên thiết bị này.');
+      return;
+    }
+
+    gradeExportBusy.current = true;
+    setIsGradeExportBusy(true);
+    clearGradeImportMessage();
+    const storage = FileSystem.StorageAccessFramework;
+    let destination;
+    try {
+      const { granted, directoryUri } = await storage.requestDirectoryPermissionsAsync();
+      if (!granted || getFirebaseServices().auth?.currentUser?.uid !== firebaseUser.uid) return;
+
+      destination = await storage.createFileAsync(directoryUri, 'unigrade-diem', 'text/csv');
+      await storage.writeAsStringAsync(destination, csvWithBom, { encoding: FileSystem.EncodingType.UTF8 });
+      showProfileNotice('Đã lưu bảng điểm CSV vào thư mục đã chọn.');
+    } catch {
+      if (destination) await storage.deleteAsync(destination, { idempotent: true }).catch(() => {});
+      showGradeImportMessage('Không thể lưu file CSV. Hãy chọn một thư mục khác và thử lại.');
+    } finally {
+      gradeExportBusy.current = false;
+      setIsGradeExportBusy(false);
     }
   };
 
   const importGradesFromFile = async () => {
-    if (gradeImportBusy.current || !firebaseUser) return;
+    if (gradeImportBusy.current || gradeExportBusy.current || !firebaseUser) return;
     gradeImportBusy.current = true;
     setIsGradeImportBusy(true);
     clearGradeImportMessage();
@@ -1954,6 +1983,7 @@ export function useUniGradeViewModel() {
     importGradesFromFile,
     gradeImportPreview,
     isGradeImportBusy,
+    isGradeExportBusy,
     closeGradeImportPreview,
     importDrafts,
     editingImportDraft,

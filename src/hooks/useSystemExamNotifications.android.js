@@ -62,7 +62,7 @@ export function useSystemExamNotifications({ uid, authResolved, ready, reminders
 
   useEffect(() => {
     if (!ready || !lastResponse || lastResponse === consumedResponse.current) return;
-    const data = getExamNotificationData(lastResponse.notification.request);
+    const data = getExamNotificationData(lastResponse.notification?.request);
     if (!data) return;
     consumedResponse.current = lastResponse;
     void Notifications.clearLastNotificationResponseAsync().catch(() => {});

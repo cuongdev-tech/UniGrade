@@ -2,7 +2,13 @@ require('@babel/register')({ presets: ['babel-preset-expo'] });
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { EXAM_CHANNEL_ID, syncExamNotifications } = require('./androidExamNotifications');
+const { EXAM_CHANNEL_ID, getExamNotificationData, syncExamNotifications } = require('./androidExamNotifications');
+
+test('ignores incomplete Android notification requests when reopening the app', () => {
+  assert.equal(getExamNotificationData(null), null);
+  assert.equal(getExamNotificationData({ identifier: null, content: {} }), null);
+  assert.equal(getExamNotificationData({ identifier: 'unigrade:exam:old' }), null);
+});
 
 function makeReminder(alarmOffset = 20) {
   const dateTime = (minutes) => {

@@ -1221,6 +1221,19 @@ export default function App() {
       selectedSemesterFilter === 'all'
         ? 'Tất cả học kỳ'
         : semesters.find((semester) => semester.id === selectedSemesterFilter)?.name || 'Tất cả học kỳ';
+    const selectSemesterFilter = (semesterId) => {
+      setSelectedSemesterFilter(semesterId);
+      if (semesterId !== 'all' && showIncompleteCourses) setSelectedStatusFilter('all');
+    };
+    const statusFilters = [
+      { key: 'all', label: 'Tất cả', count: semesterSubjects.length + visibleImportDrafts.length },
+      { key: 'passed', label: 'Đã đạt', count: semesterSubjects.filter((item) => item.status === 'passed').length },
+      { key: 'pending', label: 'Chờ điểm', count: semesterSubjects.filter((item) => item.status === 'pending').length },
+    ];
+    if (showAllSemesters) {
+      statusFilters.push({ key: 'incomplete', label: 'Chưa đủ thông tin', count: importDrafts.length });
+    }
+    const wrapStatusFilters = compactNativeLayout && showAllSemesters;
 
     return (
       <ScrollView contentContainerStyle={styles.subjectScreen}>
@@ -1301,7 +1314,7 @@ export default function App() {
                         selectedSemesterFilter === semester.id && styles.semesterDropdownOptionSelected,
                       ]}
                       onPress={() => {
-                        setSelectedSemesterFilter(semester.id);
+                        selectSemesterFilter(semester.id);
                         setIsSemesterFilterExpanded(false);
                       }}
                     >
@@ -1323,16 +1336,11 @@ export default function App() {
 
         {useNativeSemesterPicker && renderNativeSemesterPicker(
           isSemesterFilterExpanded, 'Lọc theo học kỳ', () => setIsSemesterFilterExpanded(false),
-          [{ id: 'all', name: 'Tất cả học kỳ' }, ...semesters], selectedSemesterFilter, setSelectedSemesterFilter
+          [{ id: 'all', name: 'Tất cả học kỳ' }, ...semesters], selectedSemesterFilter, selectSemesterFilter
         )}
 
-        <View style={[styles.subjectStatusFilters, compactNativeLayout && { flexWrap: 'wrap' }]}>
-          {[
-            { key: 'all', label: 'Tất cả', count: semesterSubjects.length + visibleImportDrafts.length },
-            { key: 'passed', label: 'Đã đạt', count: semesterSubjects.filter((item) => item.status === 'passed').length },
-            { key: 'pending', label: 'Chờ điểm', count: semesterSubjects.filter((item) => item.status === 'pending').length },
-            { key: 'incomplete', label: 'Chưa đủ thông tin', count: showAllSemesters ? importDrafts.length : 0 },
-          ].map((filter) => {
+        <View style={[styles.subjectStatusFilters, wrapStatusFilters && { flexWrap: 'wrap' }]}>
+          {statusFilters.map((filter) => {
             const active = selectedStatusFilter === filter.key;
             return (
               <TouchableOpacity
@@ -1341,7 +1349,7 @@ export default function App() {
                 accessibilityState={{ selected: active }}
                 style={[
                   styles.subjectStatusChip,
-                  compactNativeLayout ? { flexBasis: '45%' } : filter.key === 'incomplete' && { flex: 1.6 },
+                  wrapStatusFilters ? { flexBasis: '45%' } : filter.key === 'incomplete' && { flex: 1.6 },
                   active && styles.subjectStatusChipActive,
                 ]}
                 onPress={() => setSelectedStatusFilter(filter.key)}

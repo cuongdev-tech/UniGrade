@@ -5,8 +5,9 @@ export const EXAM_CHANNEL_ID = 'unigrade-exam-reminders';
 const PREFIX = 'unigrade:exam:';
 
 export function getExamNotificationData(request) {
-  if (!request.identifier.startsWith(PREFIX)) return null;
-  return request.content.data;
+  const identifier = request?.identifier;
+  if (typeof identifier !== 'string' || !identifier.startsWith(PREFIX)) return null;
+  return request.content?.data ?? null;
 }
 
 function buildExamNotification(uid, reminder) {

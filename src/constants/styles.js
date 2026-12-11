@@ -61,10 +61,10 @@ export const styles = StyleSheet.create({
   semesterFilterRow: {
     minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     borderColor: COLORS.purple, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12,
-    backgroundColor: '#FBF9FF',
+    backgroundColor: '#FBF9FF', gap: 8,
   },
-  semesterFilterTitle: { color: COLORS.purple, fontSize: 12, fontWeight: '700' },
-  semesterDropdownWrap: { position: 'relative', width: '58%', maxWidth: 228, zIndex: 50, elevation: 50 },
+  semesterFilterTitle: { flexShrink: 1, color: COLORS.purple, fontSize: 12, fontWeight: '700' },
+  semesterDropdownWrap: { position: 'relative', flex: 1, minWidth: 0, maxWidth: 228, zIndex: 50, elevation: 50 },
   semesterDropdownButton: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6,
     width: '100%', paddingHorizontal: 10, paddingVertical: 7,
@@ -262,6 +262,8 @@ export const styles = StyleSheet.create({
   smallBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
   primaryBtnText: { color: COLORS.white, fontWeight: '600', fontSize: 13 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  responsiveRow: { gap: 8, flexWrap: 'wrap' },
+  shrinkText: { flexShrink: 1, minWidth: 0 },
   rowGap: { flexDirection: 'row', gap: 8 },
   itemTitle: { fontSize: 14, fontWeight: '600', color: COLORS.textDark },
   itemSub: { fontSize: 11, color: COLORS.textMuted, marginTop: 3 },

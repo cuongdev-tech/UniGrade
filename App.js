@@ -60,6 +60,7 @@ import {
   StatusBar,
   Platform,
   Modal,
+  useWindowDimensions,
 } from 'react-native';
 
 // 1. BẢNG MÀU CHUẨN DESIGN SYSTEM
@@ -247,6 +248,38 @@ const SUBJECTS_LIST_DATA = [
 // Đã chuyển sang src/constants/config.js (dùng chung với ViewModel).
 
 export default function App() {
+  const { width, fontScale } = useWindowDimensions();
+  const compactNativeLayout = Platform.OS !== 'web' && width / Math.max(fontScale, 1) < 350;
+  const useNativeSemesterPicker = Platform.OS !== 'web';
+  const renderNativeSemesterPicker = (visible, title, close, options, selectedId, select) => (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
+      <View style={styles.deleteDialogBackdrop}>
+        <View accessibilityViewIsModal style={styles.deleteDialog}>
+          <Text style={styles.deleteDialogTitle}>{title}</Text>
+          <ScrollView style={{ maxHeight: 280 }} keyboardShouldPersistTaps="handled">
+            {options.map(({ id, name }) => (
+              <TouchableOpacity
+                key={id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedId === id }}
+                style={[styles.semesterDropdownOption, selectedId === id && styles.semesterDropdownOptionSelected]}
+                onPress={() => {
+                  select(id);
+                  close();
+                }}
+              >
+                <Text style={styles.semesterDropdownOptionText}>{name}</Text>
+              </TouchableOpacity>
+            ))}
+            {!options.length && <Text style={styles.itemSub}>Chưa có học kỳ mở.</Text>}
+          </ScrollView>
+          <TouchableOpacity style={[styles.deleteCancelButton, { alignSelf: 'flex-end', marginTop: 10 }]} onPress={close}>
+            <Text style={styles.deleteCancelButtonText}>Đóng</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
+  );
   const showDesktopStatusBar = Platform.OS === 'web'
     && typeof navigator !== 'undefined'
     && !/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
@@ -601,8 +634,8 @@ export default function App() {
   // ==========================================================================
   const renderScreen2Register = () => (
     <ScrollView contentContainerStyle={styles.authScroll}>
-      <View style={styles.rowBetween}>
-        <View>
+      <View style={[styles.rowBetween, { gap: 8 }]}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.screenTitle, { fontSize: 22 }]}>Đăng Ký Tài Khoản</Text>
           <Text style={{ fontSize: 12, color: COLORS.textMuted, marginTop: -10, marginBottom: 12 }}>
             Tạo tài khoản sinh viên mới trên UniGrade
@@ -763,14 +796,14 @@ export default function App() {
           </TouchableOpacity>
         </View>
       )}
-      <View style={styles.rowBetween}>
-        <View>
+      <View style={[styles.rowBetween, { gap: 8 }]}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ fontSize: 12, color: COLORS.textMuted }}>
-                Xin chào, {profileName} <Ionicons name="hand-left-outline" size={13} color={COLORS.textMuted} />
+            Xin chào, {profileName} <Ionicons name="hand-left-outline" size={13} color={COLORS.textMuted} />
           </Text>
           <Text style={styles.screenTitle}>Tổng quan Kết quả học tập</Text>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ flexDirection: compactNativeLayout ? 'column-reverse' : 'row', alignItems: 'center', gap: 6 }}>
           <View style={hasOverallGpa ? rankBadge : styles.badgeGray}>
             <Text style={hasOverallGpa ? rankBadgeText : styles.badgeGrayText}>
               {hasOverallGpa ? overallRank.text : '--'}
@@ -786,7 +819,6 @@ export default function App() {
               backgroundColor: COLORS.blue,
               alignItems: 'center',
               justifyContent: 'center',
-              marginLeft: 10,
             }}
             onPress={() => setIsProfileModalOpen(true)}
           >
@@ -799,8 +831,8 @@ export default function App() {
 
       {/* Thẻ GPA Tích lũy */}
       <View style={styles.heroBlueCard}>
-        <View style={styles.rowBetween}>
-          <View>
+        <View style={[styles.rowBetween, styles.responsiveRow]}>
+          <View style={styles.shrinkText}>
             <Text style={styles.heroSub}>GPA Tích lũy (Hệ 4)</Text>
             <Text style={styles.heroBig}>{overallGpaText} <Text style={{ fontSize: 16, fontWeight: '400' }}>/ 4.0</Text></Text>
           </View>
@@ -809,8 +841,8 @@ export default function App() {
             <Text style={{ color: COLORS.white, fontSize: 22, fontWeight: '600' }}>{overallAverageText}</Text>
           </View>
         </View>
-        <View style={[styles.rowBetween, { marginTop: 8 }]}>
-          <Text style={styles.heroSub}>TC tích lũy: {overallStats.earnedCredits} / {TOTAL_PROGRAM_CREDITS} TC (Còn lại: {remainingCredits} TC)</Text>
+        <View style={[styles.rowBetween, { marginTop: 8, gap: 8 }]}>
+          <Text style={[styles.heroSub, styles.shrinkText]}>TC tích lũy: {overallStats.earnedCredits} / {TOTAL_PROGRAM_CREDITS} TC (Còn lại: {remainingCredits} TC)</Text>
           <Text style={{ color: COLORS.white, fontWeight: '600', fontSize: 12 }}>{earnedPercent}%</Text>
         </View>
         <Text style={{ color: '#FDE68A', fontSize: 11, marginTop: 4 }}>
@@ -835,8 +867,8 @@ export default function App() {
 
       {/* Biểu đồ xu hướng GPA các kỳ */}
       <View style={styles.card}>
-        <View style={styles.rowBetween}>
-          <Text style={styles.cardHeader}>Biểu đồ xu hướng GPA các kỳ</Text>
+        <View style={[styles.rowBetween, styles.responsiveRow, { marginBottom: 8 }]}>
+          <Text style={[styles.cardHeader, styles.shrinkText, { marginBottom: 0 }]}>Biểu đồ xu hướng GPA các kỳ</Text>
           <Text style={{ fontSize: 11, fontWeight: '600', color: hasFinalSemesterGpa(currentSemesterStats.stats) ? (gpaDelta >= 0 ? COLORS.green : COLORS.danger) : COLORS.textMuted }}>
             {hasFinalSemesterGpa(currentSemesterStats.stats) ? `${gpaDelta >= 0 ? '+' : ''}${gpaDelta.toFixed(2)} kỳ này` : '-- kỳ này'}
           </Text>
@@ -866,10 +898,10 @@ export default function App() {
       </View>
 
       {/* Danh sách Học kỳ + Tìm kiếm Học kỳ theo Năm học */}
-      <View style={[styles.rowBetween, { marginBottom: 8 }]}>
-        <Text style={styles.sectionTitle}>Danh sách Học kỳ ({semesterStats.length}/{TOTAL_PROGRAM_SEMESTERS} kỳ)</Text>
-        <TouchableOpacity onPress={() => setCurrentScreen(4)}>
-          <Text style={{ color: COLORS.blue, fontWeight: '600', fontSize: 13 }}>+ Thêm kỳ mới</Text>
+      <View style={[styles.rowBetween, { gap: 8, marginBottom: 8 }]}>
+        <Text style={[styles.sectionTitle, { flex: 1 }]}>Danh sách Học kỳ ({semesterStats.length}/{TOTAL_PROGRAM_SEMESTERS} kỳ)</Text>
+        <TouchableOpacity accessibilityLabel="Thêm kỳ mới" onPress={() => setCurrentScreen(4)}>
+          <Text style={{ color: COLORS.blue, fontWeight: '600', fontSize: 13 }}>{compactNativeLayout ? '+ Thêm kỳ' : '+ Thêm kỳ mới'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -941,8 +973,8 @@ export default function App() {
 
       {/* Dòng Số tín chỉ còn lại phải học */}
       <View style={[styles.card, { backgroundColor: COLORS.blueLight, borderColor: COLORS.blue }]}>
-        <View style={styles.rowBetween}>
-          <Text style={{ fontSize: 13, fontWeight: '800', color: COLORS.blue }}>
+        <View style={[styles.rowBetween, styles.responsiveRow]}>
+          <Text style={[styles.shrinkText, { fontSize: 13, fontWeight: '800', color: COLORS.blue }]}>
             <Ionicons name="pin" size={13} color={COLORS.blue} /> Số tín chỉ còn lại phải học:
           </Text>
           <Text style={styles.badgeBlueText}>{remainingCredits} / {TOTAL_PROGRAM_CREDITS} TC</Text>
@@ -1028,24 +1060,28 @@ export default function App() {
         <Text style={[styles.backLinkText, styles.backLinkBlue]}>Quay lại Trang chủ</Text>
       </TouchableOpacity>
 
-      <View style={styles.rowBetween}>
-        <Text style={styles.screenTitle}>{sem.name}</Text>
+      <View style={[styles.rowBetween, styles.responsiveRow]}>
+        <Text style={[styles.screenTitle, styles.shrinkText]}>{sem.name}</Text>
         {hasFinalGpa && <View style={rankBadge}><Text style={rankBadgeText}>{rank.text}</Text></View>}
       </View>
 
       <View style={styles.heroBlueCard}>
-        <View style={styles.rowBetween}>
-          <View>
-            <Text style={styles.heroSub}>GPA Học kỳ (Hệ 4)</Text>
-            <Text style={styles.heroBig}>{formatSemesterGpa(sem.stats)} <Text style={{ fontSize: 14 }}>/ 4.0</Text></Text>
+        <View style={[styles.rowBetween, { gap: 8, alignItems: 'flex-start' }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.heroSub}>{compactNativeLayout ? 'GPA hệ 4' : 'GPA Học kỳ (Hệ 4)'}</Text>
+            <Text style={compactNativeLayout ? [styles.heroBig, { fontSize: 20 }] : styles.heroBig}>
+              {formatSemesterGpa(sem.stats)}{!compactNativeLayout && <Text style={{ fontSize: 14 }}> / 4.0</Text>}
+            </Text>
           </View>
-          <View style={{ alignItems: 'center' }}>
+          <View style={{ flex: 1, alignItems: 'center' }}>
             <Text style={styles.heroSub}>TBC Hệ 10</Text>
             <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: '600' }}>{formatSemesterAverage(sem.stats)}</Text>
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
+          <View style={{ flex: 1, alignItems: 'flex-end' }}>
             <Text style={styles.heroSub}>Tín chỉ đạt</Text>
-            <Text style={{ color: COLORS.white, fontSize: 20, fontWeight: '600' }}>{sem.stats.earnedCredits} / {sem.stats.totalCredits} TC</Text>
+            <Text style={{ color: COLORS.white, fontSize: compactNativeLayout ? 17 : 20, fontWeight: '600', textAlign: 'right' }}>
+              {compactNativeLayout ? `${sem.stats.earnedCredits}/${sem.stats.totalCredits}` : `${sem.stats.earnedCredits} / ${sem.stats.totalCredits} TC`}
+            </Text>
           </View>
         </View>
         <Text style={[styles.heroSub, { marginTop: 8 }]}>
@@ -1239,13 +1275,13 @@ export default function App() {
 
         <View style={[styles.semesterFilterContainer, isSemesterFilterExpanded && styles.semesterFilterContainerExpanded]}>
           <View style={styles.semesterFilterRow}>
-            <Text style={styles.semesterFilterTitle}>🗓 Lọc theo Học kỳ:</Text>
+            <Text style={styles.semesterFilterTitle}>{compactNativeLayout ? 'Học kỳ' : '🗓 Lọc theo Học kỳ:'}</Text>
             <View style={styles.semesterDropdownWrap}>
               <TouchableOpacity
                 style={styles.semesterDropdownButton}
                 onPress={() => setIsSemesterFilterExpanded((expanded) => !expanded)}
               >
-                <Text style={styles.semesterDropdownText} numberOfLines={1}>
+                <Text style={styles.semesterDropdownText}>
                   {selectedSemesterLabel}
                 </Text>
                 <Ionicons
@@ -1255,7 +1291,7 @@ export default function App() {
                 />
               </TouchableOpacity>
 
-              {isSemesterFilterExpanded && (
+              {!useNativeSemesterPicker && isSemesterFilterExpanded && (
                 <View style={styles.semesterDropdownMenu}>
                   {[{ id: 'all', name: 'Tất cả học kỳ' }, ...semesters].map((semester) => (
                     <TouchableOpacity
@@ -1285,7 +1321,12 @@ export default function App() {
           </View>
         </View>
 
-        <View style={styles.subjectStatusFilters}>
+        {useNativeSemesterPicker && renderNativeSemesterPicker(
+          isSemesterFilterExpanded, 'Lọc theo học kỳ', () => setIsSemesterFilterExpanded(false),
+          [{ id: 'all', name: 'Tất cả học kỳ' }, ...semesters], selectedSemesterFilter, setSelectedSemesterFilter
+        )}
+
+        <View style={[styles.subjectStatusFilters, compactNativeLayout && { flexWrap: 'wrap' }]}>
           {[
             { key: 'all', label: 'Tất cả', count: semesterSubjects.length + visibleImportDrafts.length },
             { key: 'passed', label: 'Đã đạt', count: semesterSubjects.filter((item) => item.status === 'passed').length },
@@ -1300,7 +1341,7 @@ export default function App() {
                 accessibilityState={{ selected: active }}
                 style={[
                   styles.subjectStatusChip,
-                  filter.key === 'incomplete' && { flex: 1.6 },
+                  compactNativeLayout ? { flexBasis: '45%' } : filter.key === 'incomplete' && { flex: 1.6 },
                   active && styles.subjectStatusChipActive,
                 ]}
                 onPress={() => setSelectedStatusFilter(filter.key)}
@@ -1522,12 +1563,12 @@ export default function App() {
 
         <View style={[styles.rowGap, isAddCourseSemesterOpen && styles.openDropdownRow]}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.label}>2. Số tín chỉ (1–20) *</Text>
+            <Text style={styles.label}>2. Tín chỉ *</Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { minHeight: 44 }]}
               keyboardType="numeric"
               value={addCourseCredits}
-              placeholder="Nhập số tín chỉ"
+              placeholder="1–20"
               onChangeText={(value) => {
                 setAddCourseCredits(value);
                 setAddCourseError('');
@@ -1535,17 +1576,17 @@ export default function App() {
             />
           </View>
           <View style={[styles.semesterSelectWrap, { flex: 1 }, isAddCourseSemesterOpen && styles.openDropdownCard]}>
-            <Text style={styles.label}>3. Chọn Học kỳ *</Text>
+            <Text style={styles.label}>3. Học kỳ *</Text>
             <TouchableOpacity
-              style={styles.semesterSelectButton}
+              style={[styles.semesterSelectButton, { minHeight: 44, paddingHorizontal: 8 }]}
               onPress={() => setIsAddCourseSemesterOpen(!isAddCourseSemesterOpen)}
             >
-              <Text style={styles.semesterSelectText}>{selectedAddCourseSemester}</Text>
+              <Text style={[styles.semesterSelectText, styles.shrinkText]}>{selectedAddCourseSemester}</Text>
               <Text style={styles.semesterSelectArrow}>
                 {isAddCourseSemesterOpen ? <Ionicons name="chevron-up" size={12} color={COLORS.purple} /> : <Ionicons name="chevron-down" size={12} color={COLORS.purple} />}
               </Text>
             </TouchableOpacity>
-            {isAddCourseSemesterOpen && (
+            {!useNativeSemesterPicker && isAddCourseSemesterOpen && (
               <View style={[styles.semesterSelectMenu, { borderColor: COLORS.purple }]}>
                 {courseSemesterOptions.map((semester, index) => (
                   <TouchableOpacity
@@ -1574,8 +1615,17 @@ export default function App() {
           </View>
         </View>
 
-        <View style={styles.rowBetween}>
-          <Text style={styles.label}>4. Thiết lập tỷ lệ trọng số (%) *</Text>
+        {useNativeSemesterPicker && renderNativeSemesterPicker(
+          isAddCourseSemesterOpen, 'Chọn học kỳ', () => setIsAddCourseSemesterOpen(false),
+          courseSemesterOptions.map((name) => ({ id: name, name })), selectedAddCourseSemester,
+          (name) => {
+            setSelectedAddCourseSemester(name);
+            setAddCourseError('');
+          }
+        )}
+
+        <View style={[styles.rowBetween, styles.responsiveRow, { marginBottom: 6 }]}>
+          <Text style={[styles.label, styles.shrinkText, { marginBottom: 0 }]}>4. Tỷ lệ trọng số (%) *</Text>
           <Text style={{ fontSize: 11, fontWeight: '600', color: addWeightTotal === 100 ? COLORS.green : COLORS.danger }}>
             {addWeightTotal === null ? 'Trọng số không hợp lệ' : `Tổng = ${addWeightTotal}%`} {addWeightTotal === 100 ? <Ionicons name="checkmark-circle" size={12} color={COLORS.green} /> : <Ionicons name="close-circle" size={12} color={COLORS.danger} />}
           </Text>
@@ -1674,7 +1724,7 @@ export default function App() {
         <Text style={styles.label}>Tên môn học *</Text>
         <TextInput style={styles.input} value={editCourseName} onChangeText={setEditCourseName} />
 
-        <View style={[styles.rowGap, isDraft && showDraftSemesters && { zIndex: 50 }]}>
+        <View style={[styles.rowGap, !useNativeSemesterPicker && isDraft && showDraftSemesters && { zIndex: 50 }]}>
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>Số tín chỉ (1–20)</Text>
             <TextInput
@@ -1714,7 +1764,7 @@ export default function App() {
                     <Ionicons name={showDraftSemesters ? 'chevron-up' : 'chevron-down'} size={15} color={COLORS.purple} />
                   </TouchableOpacity>
                 </View>
-                {showDraftSemesters && (
+                {!useNativeSemesterPicker && showDraftSemesters && (
                   <ScrollView
                     style={[styles.semesterDropdownMenu, { maxHeight: 180 }]}
                     nestedScrollEnabled
@@ -1751,8 +1801,8 @@ export default function App() {
           </View>
         </View>
 
-        <View style={styles.rowBetween}>
-          <Text style={styles.label}>Tỷ lệ trọng số (%)</Text>
+        <View style={[styles.rowBetween, styles.responsiveRow, { marginBottom: 6 }]}>
+          <Text style={[styles.label, { marginBottom: 0 }]}>Tỷ lệ trọng số (%)</Text>
           <Text style={{ fontSize: 11, fontWeight: '600', color: editWeightTotal === 100 ? COLORS.green : COLORS.danger }}>
             {editWeightTotal === null ? 'Trọng số không hợp lệ' : `Tổng = ${editWeightTotal}%`} {editWeightTotal === 100 ? <Ionicons name="checkmark-circle" size={12} color={COLORS.green} /> : <Ionicons name="close-circle" size={12} color={COLORS.danger} />}
           </Text>
@@ -1820,7 +1870,7 @@ export default function App() {
           })}
         </View>
 
-        <View style={[styles.rowBetween, { backgroundColor: resultBg, padding: 12, borderRadius: 12, marginVertical: 10 }]}>
+        <View style={[styles.rowBetween, styles.responsiveRow, { backgroundColor: resultBg, padding: 12, borderRadius: 12, marginVertical: 10 }]}>
           <Text style={{ fontSize: 12, fontWeight: '600', color: resultColor }}>
             {liveLetter === null
               ? 'Chưa đủ điểm để tính tổng'
@@ -1949,8 +1999,8 @@ export default function App() {
 
     return (
       <ScrollView contentContainerStyle={styles.bodyPadding}>
-        <View style={styles.rowBetween}>
-          <Text style={styles.screenTitle}>Dự báo Điểm (What-if)</Text>
+        <View style={[styles.rowBetween, styles.responsiveRow, { marginBottom: 12 }]}>
+          <Text style={[styles.screenTitle, styles.shrinkText, { marginBottom: 0 }]}>Dự báo Điểm (What-if)</Text>
           <View style={styles.badgePurple}><Text style={styles.badgePurpleText}>Tính ngược CK</Text></View>
         </View>
 
@@ -2081,8 +2131,8 @@ export default function App() {
             </Text>
           </View>
 
-          <View style={[styles.rowBetween, { backgroundColor: COLORS.bg, padding: 12, borderRadius: 12, marginTop: 10 }]}>
-            <Text style={{ fontSize: 12, color: COLORS.textMuted }}>Dự phóng GPA nếu đạt mục tiêu:</Text>
+          <View style={[styles.rowBetween, styles.responsiveRow, compactNativeLayout && { flexDirection: 'column', alignItems: 'flex-start' }, { backgroundColor: COLORS.bg, padding: 12, borderRadius: 12, marginTop: 10 }]}>
+            <Text style={[styles.shrinkText, { fontSize: 12, color: COLORS.textMuted }]}>Dự phóng GPA nếu đạt mục tiêu:</Text>
             <Text style={{ fontSize: 13, fontWeight: '600', color: projectedDelta >= 0 ? COLORS.green : COLORS.danger }}>
               {hasOverallGpa ? overallGpaText : '--'} <Ionicons name="arrow-forward" size={12} color={projectedDelta >= 0 ? COLORS.green : COLORS.danger} /> {projectedGpa.toFixed(2)}
               {hasOverallGpa ? ` (${projectedDelta >= 0 ? '+' : ''}${projectedDelta.toFixed(2)})` : ''}
@@ -2119,9 +2169,9 @@ export default function App() {
         {activeReminders.map((reminder) => (
           <View
             key={reminder.id}
-            style={[styles.rowBetween, { backgroundColor: COLORS.bg, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 10, marginBottom: 8, borderWidth: 1, borderColor: COLORS.border }]}
+            style={[styles.rowBetween, compactNativeLayout && { flexDirection: 'column', alignItems: 'stretch', gap: 4 }, { backgroundColor: COLORS.bg, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 10, marginBottom: 8, borderWidth: 1, borderColor: COLORS.border }]}
           >
-            <View style={{ flex: 1, paddingRight: 8 }}>
+            <View style={compactNativeLayout ? null : { flex: 1, paddingRight: 8 }}>
               <Text style={{ fontSize: 12, fontWeight: '500', color: COLORS.textDark }}>
                 <Ionicons name="calendar-outline" size={12} color={COLORS.textDark} /> {getReminderTypeLabel(reminder.type)}: {reminder.courseName}
               </Text>
@@ -2131,7 +2181,7 @@ export default function App() {
                   : getReminderAdvanceLabel(reminder.advance)}
               </Text>
             </View>
-            <View style={{ alignItems: 'flex-end' }}>
+            <View style={compactNativeLayout ? [styles.rowBetween, styles.responsiveRow] : { alignItems: 'flex-end' }}>
               <Text style={{ fontSize: 11, fontWeight: '600', color: COLORS.green }}>{reminder.date} • {reminder.time}</Text>
               <TouchableOpacity
                 accessibilityRole="button"
@@ -2524,12 +2574,12 @@ export default function App() {
             <View style={styles.infoDivider} />
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Phòng thi:</Text>
-              <Text style={styles.infoValueBlue}>{reminder.room}</Text>
+              <Text style={[styles.infoValueBlue, styles.shrinkText, { textAlign: 'right' }]}>{reminder.room}</Text>
             </View>
             <View style={styles.infoDivider} />
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Ghi chú dặn dò:</Text>
-              <Text style={styles.infoValueAmber}>{reminder.note || 'Không có'}</Text>
+              <Text style={[styles.infoValueAmber, styles.shrinkText, { textAlign: 'right' }]}>{reminder.note || 'Không có'}</Text>
             </View>
           </View>
 
@@ -2702,6 +2752,13 @@ export default function App() {
       )}
       {currentScreen === 7 && renderScreen7AddCourse()}
       {currentScreen === 8 && renderScreen8EditCourseAndGrade()}
+      {currentScreen === 8 && useNativeSemesterPicker && editingImportDraft && showDraftSemesters &&
+        renderNativeSemesterPicker(
+          true, 'Chọn học kỳ đã có', () => setShowDraftSemesters(false),
+          semesters.filter((semester) => semester.status !== 'Hoàn thành')
+            .map(({ name }) => ({ id: name, name })),
+          draftSemester, setDraftSemester
+        )}
       {currentScreen === 9 && renderScreen9Calculator()}
       {currentScreen === 10 && renderScreen10Reminders()}
       {currentScreen === 11 && renderScreen11AddExamReminder()}

@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "plugins": ["expo-notifications"],
+    "plugins": ["expo-notifications", "./plugins/withCsvDownloads.js"],
     "splash": {
       "backgroundColor": "#F8FAFC"
     },

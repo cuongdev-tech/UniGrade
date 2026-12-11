@@ -1,7 +1,7 @@
 // ViewModel: toàn bộ state, hiệu ứng và xử lý nghiệp vụ của UniGrade.
 // Được tách nguyên văn từ App.js (bước 4 MVVM) — không đổi logic hay giao diện.
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { PanResponder, Platform } from 'react-native';
+import { NativeModules, PanResponder, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
@@ -1500,6 +1500,12 @@ export function useUniGradeViewModel() {
     const storage = FileSystem.StorageAccessFramework;
     let destination;
     try {
+      const downloads = NativeModules.UniGradeCsvDownloads;
+      if (Number(Platform.Version) >= 29 && downloads) {
+        const filename = await downloads.save(csvWithBom);
+        showProfileNotice(`Đã lưu ${filename} vào Download.`);
+        return;
+      }
       const { granted, directoryUri } = await storage.requestDirectoryPermissionsAsync();
       if (!granted || getFirebaseServices().auth?.currentUser?.uid !== firebaseUser.uid) return;
 
@@ -1508,7 +1514,7 @@ export function useUniGradeViewModel() {
       showProfileNotice('Đã lưu bảng điểm CSV vào thư mục đã chọn.');
     } catch {
       if (destination) await storage.deleteAsync(destination, { idempotent: true }).catch(() => {});
-      showGradeImportMessage('Không thể lưu file CSV. Hãy chọn một thư mục khác và thử lại.');
+      showGradeImportMessage('Không thể lưu file CSV. Vui lòng thử lại.');
     } finally {
       gradeExportBusy.current = false;
       setIsGradeExportBusy(false);

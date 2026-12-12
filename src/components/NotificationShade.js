@@ -123,7 +123,7 @@ export default function NotificationShade({
             </TouchableOpacity>
             {onSnooze && (
               <TouchableOpacity style={styles.secondaryActionBtn} onPress={onSnooze} disabled={isSaving}>
-                <Text style={styles.secondaryActionText}>{isSaving ? "Đang lưu..." : "Báo lại 10p"}</Text>
+                <Text style={styles.secondaryActionText}>{isSaving ? "Đang lưu..." : "Báo lại 10 phút"}</Text>
               </TouchableOpacity>
             )}
           </View>

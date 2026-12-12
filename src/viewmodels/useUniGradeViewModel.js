@@ -311,6 +311,7 @@ export function useUniGradeViewModel() {
     ready: Boolean(firebaseUser && workspaceOwnerId === firebaseUser.uid && !isWorkspaceLoading),
     reminders: gradeRelevantReminders,
     onOpen: openReminderDetail,
+    onSnooze: snoozeReminder10m,
   });
 
   const canShowReminderShade = Boolean(firebaseUser && currentScreen > 2 && currentScreen !== 12 && !systemEnabled);
@@ -631,7 +632,7 @@ export function useUniGradeViewModel() {
     }
   };
 
-  const snoozeReminder10m = async (reminderId) => {
+  async function snoozeReminder10m(reminderId) {
     const reminder = activeReminders.find((item) => item.id === reminderId);
     if (!reminder || reminderWritePending.current) return false;
     const now = Date.now();
@@ -667,7 +668,7 @@ export function useUniGradeViewModel() {
       reminderWritePending.current = false;
       setIsSavingReminder(false);
     }
-  };
+  }
 
   const openReminderEdit = (reminder) => {
     setReminderEdit({

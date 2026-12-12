@@ -2,6 +2,9 @@ import { parseDateTimeInput } from './reminderService';
 import { getReminderTypeLabel } from '../constants/config';
 
 export const EXAM_CHANNEL_ID = 'unigrade-exam-reminders';
+export const EXAM_ACTION_CATEGORY = 'unigrade-exam-actions';
+export const OPEN_EXAM_ACTION = 'open-exam';
+export const SNOOZE_EXAM_ACTION = 'snooze-exam';
 const PREFIX = 'unigrade:exam:';
 
 export function getExamNotificationData(request) {
@@ -22,6 +25,7 @@ function buildExamNotification(uid, reminder) {
       body: [getReminderTypeLabel(reminder.type), `${reminder.date} ${reminder.time}`, reminder.room]
         .filter(Boolean).join(' • '),
       data: { uid, reminderId: reminder.id, alarmAt: alarm.getTime(), examAt: exam.getTime() },
+      categoryIdentifier: EXAM_ACTION_CATEGORY,
       sound: 'default',
     },
     trigger: { date: alarm, channelId: EXAM_CHANNEL_ID },
@@ -56,7 +60,7 @@ export async function syncExamNotifications(notifications, { uid, ready, reminde
     const data = getExamNotificationData(request);
     if (!data || (!ready && data.uid === uid)) continue;
     const next = desired.get(request.identifier);
-    if (granted && matchesSchedule(request, next)) {
+    if (granted && request.content.categoryIdentifier === EXAM_ACTION_CATEGORY && matchesSchedule(request, next)) {
       scheduledIds.add(request.identifier);
     } else {
       await notifications.cancelScheduledNotificationAsync(request.identifier);

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { EXAM_CHANNEL_ID, getExamNotificationData, syncExamNotifications } from '../services/androidExamNotifications';
+import {
+  EXAM_ACTION_CATEGORY, EXAM_CHANNEL_ID, OPEN_EXAM_ACTION, SNOOZE_EXAM_ACTION,
+  getExamNotificationData, syncExamNotifications,
+} from '../services/androidExamNotifications';
 import { parseDateTimeInput } from '../services/reminderService';
 
 Notifications.setNotificationHandler({
@@ -16,7 +19,7 @@ function createExamChannel() {
   });
 }
 
-export function useSystemExamNotifications({ uid, authResolved, ready, reminders, onOpen }) {
+export function useSystemExamNotifications({ uid, authResolved, ready, reminders, onOpen, onSnooze }) {
   const [revision, setRevision] = useState(0);
   const [systemEnabled, setSystemEnabled] = useState(false);
   const [notificationNotice, setNotificationNotice] = useState('');
@@ -42,6 +45,12 @@ export function useSystemExamNotifications({ uid, authResolved, ready, reminders
         const granted = Boolean(permission?.granted);
         const channel = granted ? await createExamChannel() : null;
         const enabled = granted && channel?.importance !== Notifications.AndroidImportance.NONE;
+        if (enabled) {
+          await Notifications.setNotificationCategoryAsync(EXAM_ACTION_CATEGORY, [
+            { identifier: OPEN_EXAM_ACTION, buttonTitle: 'Xem chi tiết' },
+            { identifier: SNOOZE_EXAM_ACTION, buttonTitle: 'Báo lại 10 phút' },
+          ]);
+        }
         if (!current) return;
         await syncExamNotifications(Notifications, {
           uid, ready, reminders, granted: enabled, isCurrent: () => current,
@@ -70,9 +79,15 @@ export function useSystemExamNotifications({ uid, authResolved, ready, reminders
     if (data.uid === uid && reminder && !reminder.isAcknowledged
         && parseDateTimeInput(reminder.alarmDate, reminder.alarmTime)?.getTime() === data.alarmAt
         && data.examAt > Date.now()) {
-      onOpen(reminder);
+      if (lastResponse.actionIdentifier === SNOOZE_EXAM_ACTION) {
+        void onSnooze(reminder.id).then((saved) => {
+          if (!saved) onOpen(reminder);
+        });
+      } else {
+        onOpen(reminder);
+      }
     }
-  }, [uid, ready, reminders, lastResponse, onOpen]);
+  }, [uid, ready, reminders, lastResponse, onOpen, onSnooze]);
 
   const requestSystemNotifications = (openSettingsIfBlocked = false) => {
     if (permissionRequest.current) return permissionRequest.current;

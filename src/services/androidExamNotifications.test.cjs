@@ -2,7 +2,7 @@ require('@babel/register')({ presets: ['babel-preset-expo'] });
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { EXAM_CHANNEL_ID, getExamNotificationData, syncExamNotifications } = require('./androidExamNotifications');
+const { EXAM_ACTION_CATEGORY, EXAM_CHANNEL_ID, getExamNotificationData, syncExamNotifications } = require('./androidExamNotifications');
 
 test('ignores incomplete Android notification requests when reopening the app', () => {
   assert.equal(getExamNotificationData(null), null);
@@ -54,9 +54,21 @@ test('schedules on the Android channel at the alarm time and leaves an unchanged
   await sync([reminder]);
   const [request] = scheduled.values();
   assert.equal(request.trigger.channelId, EXAM_CHANNEL_ID);
+  assert.equal(request.content.categoryIdentifier, EXAM_ACTION_CATEGORY);
   assert.equal(request.trigger.date.getTime(), request.content.data.alarmAt);
   assert.ok(request.content.data.alarmAt < request.content.data.examAt);
   assert.deepEqual(events, ['schedule']);
+});
+
+test('replaces future alarms saved before notification actions were added', async () => {
+  const { events, scheduled, sync } = setup();
+  const reminder = makeReminder();
+  await sync([reminder]);
+  const [previous] = scheduled.values();
+  delete previous.content.categoryIdentifier;
+  await sync([reminder]);
+  assert.deepEqual(events, ['schedule', 'cancel', 'schedule']);
+  assert.equal(scheduled.get(previous.identifier).content.categoryIdentifier, EXAM_ACTION_CATEGORY);
 });
 
 test('replaces the alarm after snooze and cancels it after acknowledgement', async () => {

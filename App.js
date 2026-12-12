@@ -4,6 +4,7 @@ import React from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import GradeImportPreview, { ImportDraftCard } from './src/components/GradeImportPreview';
 import NotificationShade from './src/components/NotificationShade';
+import ReminderDatePicker from './src/components/ReminderDatePicker';
 import ExamCountdownText from './src/components/ExamCountdownText';
 import LiveClock from './src/components/LiveClock';
 import { COLORS } from './src/constants/theme';
@@ -33,6 +34,11 @@ import { getExamPeriodLabel, getReminderAlarmStatus, getReminderTypeSummary, REM
 
 // Tự động nhúng font Inter chuẩn như trên Figma khi chạy trên trình duyệt Web (VS Code)
 const FONT_FAMILY = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const FORECAST_SCORE_LABELS = {
+  cc: 'Điểm Chuyên cần',
+  gk: 'Điểm thi Giữa kỳ',
+  ck: 'Điểm thi Cuối kỳ',
+};
 if (typeof document !== 'undefined') {
   const linkId = 'unigrade-inter-font';
   if (!document.getElementById(linkId)) {
@@ -1983,7 +1989,7 @@ export default function App() {
           <Text style={styles.screenTitle}>Dự báo Điểm (What-if)</Text>
           <View style={styles.card}>
             <Text style={styles.itemSub}>
-              Các học kỳ còn mở chưa có học phần đang chờ điểm cuối kỳ để dự báo.
+              Các học kỳ còn mở chưa có học phần đang chờ điểm để dự báo.
             </Text>
           </View>
         </ScrollView>
@@ -1993,7 +1999,10 @@ export default function App() {
     const targetOption =
       TARGET_GRADE_OPTIONS.find((option) => option.key === selectedTargetGrade) || TARGET_GRADE_OPTIONS[0];
     const forecast = whatIfForecast;
-    const ckWeight = forecast.ckWeight;
+    const missingComponent = forecast.missingComponent;
+    const resultTitle = missingComponent
+      ? `${FORECAST_SCORE_LABELS[missingComponent.field]} (${missingComponent.weight}%) tối thiểu cần đạt:`
+      : 'Chưa đủ điểm để dự báo';
     const requiredScoreNumber = forecast.requiredScore;
     const hasPrediction = requiredScoreNumber !== null;
     const isFeasible = forecast.isFeasible;
@@ -2001,7 +2010,7 @@ export default function App() {
       ? `${Math.max(0, requiredScoreNumber).toFixed(2)} điểm`
       : '--';
     const feasibilityMessage = !hasPrediction
-      ? 'Không khả thi (Chưa đủ điểm CC/GK để dự báo)'
+      ? `Đang thiếu ${forecast.missingComponents.map(({ field }) => field.toUpperCase()).join(', ')}. Nhập thêm điểm để chỉ còn một cột cần dự báo.`
       : !isFeasible
         ? 'Không khả thi (Cần trên 10.0 điểm)'
         : forecast.isAlreadyEnough
@@ -2013,11 +2022,11 @@ export default function App() {
       <ScrollView contentContainerStyle={styles.bodyPadding}>
         <View style={[styles.rowBetween, styles.responsiveRow, { marginBottom: 12 }]}>
           <Text style={[styles.screenTitle, styles.shrinkText, { marginBottom: 0 }]}>Dự báo Điểm (What-if)</Text>
-          <View style={styles.badgePurple}><Text style={styles.badgePurpleText}>Tính ngược CK</Text></View>
+          <View style={styles.badgePurple}><Text style={styles.badgePurpleText}>Tính ngược điểm</Text></View>
         </View>
 
         <View style={[styles.card, (isWhatIfDropdownOpen || isTargetGradeDropdownOpen) && styles.openDropdownCard]}>
-          <Text style={styles.label}>1. Chọn học phần đang chờ điểm cuối kỳ</Text>
+          <Text style={styles.label}>1. Chọn học phần đang chờ điểm</Text>
 
           {/* Ô chọn môn thiết kế gọn 1 hộp duy nhất có nút mũi tên bên phải */}
           <TouchableOpacity
@@ -2160,7 +2169,7 @@ export default function App() {
           </View>
 
           <View style={styles.resultBox}>
-            <Text style={{ fontSize: 12, color: COLORS.purple, fontWeight: '600' }}>Điểm thi Cuối kỳ ({ckWeight}%) tối thiểu cần đạt:</Text>
+            <Text style={{ fontSize: 12, color: COLORS.purple, fontWeight: '600' }}>{resultTitle}</Text>
             <Text style={{ fontSize: 28, fontWeight: '600', color: isFeasible ? COLORS.purple : COLORS.danger, marginVertical: 4 }}>{requiredScore}</Text>
             <Text style={{ fontSize: 11, fontWeight: '600', color: isFeasible ? COLORS.green : COLORS.danger }}>
               <Ionicons name={isFeasible ? 'checkmark-circle' : 'close-circle'} size={11} color={isFeasible ? COLORS.green : COLORS.danger} />{' '}
@@ -2414,11 +2423,11 @@ export default function App() {
           <View style={styles.rowGap}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>3. Ngày thi *</Text>
-              <TextInput
-                style={styles.input}
+              <ReminderDatePicker
+                label="ngày thi"
                 value={newReminder.date}
-                onChangeText={(value) => setNewReminder((current) => ({ ...current, date: value }))}
-                placeholder="DD/MM/YYYY"
+                onChange={(value) => setNewReminder((current) => ({ ...current, date: value }))}
+                disabled={isSavingReminder}
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -2455,11 +2464,11 @@ export default function App() {
           <View style={styles.rowGap}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>Ngày báo thức *</Text>
-              <TextInput
-                style={styles.input}
+              <ReminderDatePicker
+                label="ngày báo thức"
                 value={newReminder.alarmDate}
-                onChangeText={(value) => setNewReminder((current) => ({ ...current, alarmDate: value }))}
-                placeholder="DD/MM/YYYY"
+                onChange={(value) => setNewReminder((current) => ({ ...current, alarmDate: value }))}
+                disabled={isSavingReminder}
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -2684,22 +2693,31 @@ export default function App() {
             })}
           </View>
           {[
-            [['date', 'Ngày thi', 'DD/MM/YYYY'], ['time', 'Giờ thi', 'HH:MM']],
+            [['date', 'Ngày thi'], ['time', 'Giờ thi', 'HH:MM']],
             [['room', 'Phòng thi', 'VD A204']],
-            [['alarmDate', 'Ngày báo thức', 'DD/MM/YYYY'], ['alarmTime', 'Giờ báo thức', 'HH:MM']],
+            [['alarmDate', 'Ngày báo thức'], ['alarmTime', 'Giờ báo thức', 'HH:MM']],
           ].map((fields) => (
             <View key={fields[0][0]} style={styles.rowGap}>
               {fields.map(([field, label, placeholder]) => (
                 <View key={field} style={{ flex: 1 }}>
                   <Text style={styles.label}>{label} *</Text>
-                  <TextInput
-                    accessibilityLabel={label}
-                    style={styles.input}
-                    editable={!isSavingReminder}
-                    value={reminderEdit[field]}
-                    onChangeText={(value) => setReminderEdit((current) => ({ ...current, [field]: value }))}
-                    placeholder={placeholder}
-                  />
+                  {field === 'date' || field === 'alarmDate' ? (
+                    <ReminderDatePicker
+                      label={label.toLowerCase()}
+                      value={reminderEdit[field]}
+                      onChange={(value) => setReminderEdit((current) => ({ ...current, [field]: value }))}
+                      disabled={isSavingReminder}
+                    />
+                  ) : (
+                    <TextInput
+                      accessibilityLabel={label}
+                      style={styles.input}
+                      editable={!isSavingReminder}
+                      value={reminderEdit[field]}
+                      onChangeText={(value) => setReminderEdit((current) => ({ ...current, [field]: value }))}
+                      placeholder={placeholder}
+                    />
+                  )}
                 </View>
               ))}
             </View>

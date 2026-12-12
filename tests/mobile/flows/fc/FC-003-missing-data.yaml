@@ -8,4 +8,4 @@ appId: com.project.unigrade
 - tapOn: ""
 - tapOn:
     point: "50%,30%"
-- assertVisible: " Không khả thi (Chưa đủ điểm CC/GK để dự báo)"
+- assertVisible: "Chưa đủ điểm để dự báo"

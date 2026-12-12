@@ -73,7 +73,7 @@ import {
   getAddCoursePreview,
   getCpaCourses,
 } from '../services/retakeService';
-import { getForecastEligibleCourses, getRemainingFinalWeight, getWhatIfForecast } from '../services/forecastService';
+import { getForecastComponents, getForecastEligibleCourses, getWhatIfForecast } from '../services/forecastService';
 import {
   EMAIL_ALREADY_EXISTS_MESSAGE,
   MIN_PASSWORD_LENGTH,
@@ -1253,24 +1253,15 @@ export function useUniGradeViewModel() {
   };
 
   const whatIfCourses = getForecastEligibleCourses(subjects, semesters).map((item) => {
-    const ccWeight = parseDecimalValue(item.weights.cc) ?? 0;
-    const gkWeight = parseDecimalValue(item.weights.gk) ?? 0;
-    const ckWeight = getRemainingFinalWeight(item.weights);
-    const ccValue = parseGradeValue(item.cc);
-    const gkValue = parseGradeValue(item.gk);
-    const detailParts = [];
-    if (ccWeight > 0) {
-      detailParts.push(`CC ${ccValue === null ? 'chưa nhập' : item.cc} (${ccWeight}%)`);
-    }
-    if (gkWeight > 0) {
-      detailParts.push(`GK ${gkValue === null ? 'chưa nhập' : item.gk} (${gkWeight}%)`);
-    }
-    if (ckWeight > 0) detailParts.push(`CK ${ckWeight}%`);
+    const detailParts = getForecastComponents(item)
+      .filter(({ weight }) => weight > 0)
+      .map(({ field, weight, score }) => `${field.toUpperCase()} ${score === null ? 'chưa nhập' : item[field]} (${weight}%)`);
     return {
       id: item.id,
       name: `${item.name} (${item.credits} TC)`,
-      cc: ccValue,
-      gk: gkValue,
+      cc: item.cc,
+      gk: item.gk,
+      ck: item.ck,
       weights: item.weights,
       detail: [item.semester, ...detailParts].filter(Boolean).join(' • '),
     };
@@ -1282,9 +1273,7 @@ export function useUniGradeViewModel() {
   const activeWhatIfCourseId = activeWhatIfCourse?.id;
   const targetGrade = getTargetGradeOption(selectedTargetGrade);
   const forecast = activeWhatIfCourse ? getWhatIfForecast({
-    cc: activeWhatIfCourse.cc,
-    gk: activeWhatIfCourse.gk,
-    weights: activeWhatIfCourse.weights,
+    ...activeWhatIfCourse,
     targetTen: targetGrade.ten,
   }) : null;
   const projectedGpa = activeWhatIfCourseId
@@ -1292,7 +1281,8 @@ export function useUniGradeViewModel() {
       course.id === activeWhatIfCourseId ? { ...course, total: targetGrade.ten, status: 'passed' } : course
     ))).gpa
     : overallStats.gpa;
-  const requiredFinalScore = forecast?.requiredScore ?? null;
+  // Trường required_final_score chỉ dành cho dự báo điểm CK.
+  const requiredFinalScore = forecast?.missingComponent?.field === 'ck' ? forecast.requiredScore : null;
   useEffect(() => {
     if (currentScreen !== 9 || !firebaseUser?.uid || !activeWhatIfCourseId) return;
     upsertForecastRecord(activeWhatIfCourseId, {
@@ -1439,7 +1429,6 @@ export function useUniGradeViewModel() {
         item.semester,
         item.name,
         parseCourseCredits(item.credits) ?? '',
-        buildGradeFormula(item.weights),
         scoreCell(item.cc),
         scoreCell(item.gk),
         scoreCell(item.ck),
@@ -1451,7 +1440,7 @@ export function useUniGradeViewModel() {
         .join(',');
     });
     const csv = [
-      'Kỳ/Năm học,Tên môn học,Số TC,Công thức điểm,CC,GK,CK,Thang 10,Thang 4,Chữ',
+      'Kỳ/Năm học,Tên môn học,Số TC,CC,GK,CK,Thang 10,Thang 4,Chữ',
       ...rows,
     ].join('\n');
     const csvWithBom = '\uFEFF' + csv;

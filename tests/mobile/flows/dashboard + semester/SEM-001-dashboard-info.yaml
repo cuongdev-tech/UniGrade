@@ -1,0 +1,14 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Đăng Nhập UniGrade"
+- tapOn: "email@example.com"
+- inputText: "test@example.com"
+- tapOn: "Nhập mật khẩu"
+- inputText: "qwerty"
+- tapOn: "Đăng nhập vào bảng điểm"
+- tapOn: "Đăng nhập vào bảng điểm"
+- assertVisible: "GPA Tích lũy (Hệ 4)" 
+- assertVisible: "TC tích lũy:.*"
+- assertVisible: "Biểu đồ xu hướng GPA các kỳ"

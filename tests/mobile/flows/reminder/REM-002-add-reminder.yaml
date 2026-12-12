@@ -1,0 +1,43 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Nhắc thi"
+- tapOn: "Nhắc thi"
+- assertVisible: "+ Thêm lịch nhắc thi mới"
+- tapOn: "+ Thêm lịch nhắc thi mới"
+- assertVisible: "Thêm Lịch Nhắc Thi Mới"
+- tapOn: ""
+- tapOn:
+    point: "50%,30%"
+- tapOn: 
+    text: "DD/MM/YYYY"
+    point: "95%,50%"
+- eraseText: 15
+- inputText: "01/12/2026"
+- tapOn: 
+    text: "HH:MM"
+    point: "95%,50%"
+- eraseText: 10
+- inputText: "07:00"
+- tapOn: 
+    text: "Phòng thi"
+    point: "95%,50%"
+- eraseText: 10
+- inputText: "H101"
+- tapOn: 
+    text: "DD/MM/YYYY"
+    index: 1
+    point: "95%,50%"
+- eraseText: 15
+- inputText: "30/11/2026"
+- tapOn: 
+    text: "HH:MM"
+    index: 1
+    point: "95%,50%"
+- eraseText: 10
+- inputText: "20:00"
+- tapOn: " Lưu & Bật Hẹn Giờ Nhắc Thi"
+- assertVisible: " Thi Cuối kỳ: Cơ sở dữ liệu"
+- assertVisible: "H101 • Báo thức: 30/11/2026 20:00"
+- assertVisible: "01/12/2026 • 07:00"

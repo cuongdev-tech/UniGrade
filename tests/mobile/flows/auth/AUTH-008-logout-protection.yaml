@@ -1,0 +1,9 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- tapOn: "Mở hồ sơ cá nhân"
+- assertVisible: "Đăng xuất"
+- tapOn: "Đăng xuất"
+- assertVisible: "Đăng Nhập UniGrade"
+- assertNotVisible: "Mở hồ sơ cá nhân"

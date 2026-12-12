@@ -1,0 +1,26 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Đăng Nhập UniGrade"
+- tapOn: "Chưa có tài khoản? Đăng ký ngay "
+- assertVisible: "Đăng Ký Tài Khoản"
+- tapOn: "Nguyễn Văn A"
+- inputText: "Sinh viên kiểm thử trùng"
+- tapOn: "email@example.com"
+- inputText: "test@example.com"
+- tapOn: "Ít nhất 6 ký tự"
+- inputText: "qwerty"
+- tapOn: "Nhập lại mật khẩu"
+- inputText: "qwerty"
+- tapOn: "Ví dụ: 130"
+- inputText: "130"
+- tapOn: "Ví dụ: 8"
+- inputText: "8"
+- tapOn: "Giỏi (3.2)"
+- tapOn:
+    text: "Đăng ký tài khoản"
+    index: -1
+- assertVisible: "Kiểm tra lại email"
+- tapOn: "Đăng ký"
+- assertVisible: "Email này đã tồn tại. Vui lòng dùng email khác."

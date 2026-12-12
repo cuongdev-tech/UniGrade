@@ -1,0 +1,16 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Dự báo"
+- tapOn: "Dự báo"
+
+- tapOn: ""
+- tapOn:
+    point: "50%,25%"
+- tapOn:
+    text: ""
+    index: 1
+- tapOn:
+    point: "50%,35%"
+- assertVisible: " Không khả thi (Cần trên 10.0 điểm)"

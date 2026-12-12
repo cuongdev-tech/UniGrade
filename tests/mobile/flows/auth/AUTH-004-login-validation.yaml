@@ -1,0 +1,29 @@
+appId: com.project.unigrade
+---
+- launchApp:
+      clearKeychain: false
+- assertVisible: "Đăng Nhập UniGrade"
+# Kiểm tra email và mật khẩu rỗng
+- tapOn: "Đăng nhập vào bảng điểm"
+- assertVisible: "Vui lòng nhập email và mật khẩu."
+# Kiểm tra email sai định dạng
+- tapOn: "email@example.com"
+- inputText: "not-an-email"
+- tapOn: "Nhập mật khẩu"
+- inputText: "UniGradeTest123!"
+- tapOn: "Đăng nhập vào bảng điểm"
+- tapOn: "Đăng nhập vào bảng điểm"
+- extendedWaitUntil:
+        visible: "Email không đúng định dạng."
+        timeout: 10000
+#Sai mật khẩu
+- tapOn: 
+    text: "email@example.com"
+    point: "95%,50%"
+- eraseText
+- inputText: "test@example.com"
+- tapOn: "Đăng nhập vào bảng điểm"
+- tapOn: "Đăng nhập vào bảng điểm"
+- extendedWaitUntil:
+    visible: "Email hoặc mật khẩu không chính xác."
+    timeout: 15000

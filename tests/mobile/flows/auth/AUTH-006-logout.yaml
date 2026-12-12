@@ -1,0 +1,12 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Đăng Nhập UniGrade"
+- assertVisible: "Mở hồ sơ cá nhân"
+- tapOn: "Mở hồ sơ cá nhân"
+- assertVisible: "Đăng xuất"
+- tapOn: "Đăng xuất"
+- extendedWaitUntil:
+    visible: "Đăng Nhập UniGrade"
+    timeout: 20000

@@ -1,0 +1,30 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Môn học"
+- tapOn: "Môn học"
+- assertVisible: "Tìm tên môn học (VD: Lập trình)..."
+- tapOn: "Tìm tên môn học (VD: Lập trình)..."
+- inputText: "Lập"
+- scrollUntilVisible:
+    element: "Kỹ thuật lập trình.*"
+
+- scrollUntilVisible:
+    element: "Tìm tên môn học (VD: Lập trình)..."
+- tapOn:
+    text: "Tìm tên môn học (VD: Lập trình)..."
+    point: "95%,50%"
+- eraseText
+- inputText: "giải"
+- scrollUntilVisible:
+    element: "Giải tích 1.*"
+
+- scrollUntilVisible:
+    element: "Tìm tên môn học (VD: Lập trình)..."
+- tapOn:
+    text: "Tìm tên môn học (VD: Lập trình)..."
+    point: "95%,50%"
+- eraseText
+- inputText: "?"
+- assertVisible: "Không tìm thấy môn học phù hợp."

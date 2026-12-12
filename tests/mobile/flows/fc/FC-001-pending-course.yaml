@@ -1,0 +1,19 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Đăng Nhập UniGrade"
+- tapOn: "email@example.com"
+- inputText: "test@example.com"
+- tapOn: "Nhập mật khẩu"
+- inputText: "qwerty"
+- tapOn: "Đăng nhập vào bảng điểm"
+- tapOn: "Đăng nhập vào bảng điểm"
+- assertVisible: "Dự báo"
+- tapOn: "Dự báo"
+- assertVisible: "Dự báo Điểm (What-if)"
+- tapOn: ""
+- tapOn:
+    point: "50%,25%"
+- assertVisible: "Cơ sở dữ liệu (2 TC)"
+- assertVisible: "CC 9 (20%) • GK 4 (20%) • CK 60%"

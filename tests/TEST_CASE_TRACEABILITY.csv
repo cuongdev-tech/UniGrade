@@ -1,0 +1,137 @@
+﻿Test ID,Test case,File,Report test case reference,Provenance,Assessment / scope note
+UT-AUTH-001,login rejects empty credentials without calling Firebase,unit/auth/authViewModel.test.cjs,UT-AUTH-002,BỘ TEST TRƯỚC,"Login empty credentials; report specifically says empty email, source test checks email and password."
+UT-AUTH-002,login rejects malformed email,unit/auth/authViewModel.test.cjs,UT-AUTH-003,BỘ TEST TRƯỚC,Malformed email rejected before Firebase call.
+UT-AUTH-003,login rejects password shorter than six characters,unit/auth/authViewModel.test.cjs,UT-AUTH-005,BỘ TEST TRƯỚC,Password shorter than six characters.
+UT-AUTH-004,login calls Firebase with trimmed email and supplied password,unit/auth/authViewModel.test.cjs,UT-AUTH-007,BỘ TEST TRƯỚC,Email is trimmed before submit.
+UT-AUTH-005,login maps Firebase authentication errors to user-facing message,unit/auth/authViewModel.test.cjs,UT-AUTH-009; UT-AUTH-010,BỘ TEST TRƯỚC,Wrong-password error mapping; network error is not separately exercised.
+UT-AUTH-006,registration rejects mismatched confirmation,unit/auth/authViewModel.test.cjs,—,BỘ TEST TRƯỚC,Source-derived registration confirmation validation; no direct report row.
+UT-AUTH-007,registration validates required profile/program data,unit/auth/authViewModel.test.cjs,—,BỘ TEST TRƯỚC,Source-derived validation of academic-program fields.
+UT-AUTH-008,valid registration opens confirmation before creating Firebase account,unit/auth/authViewModel.test.cjs,UT-AUTH-011,BỘ TEST TRƯỚC,Partial: confirmation gate before account/profile creation.
+UT-AUTH-009,confirmed registration creates account and profile,unit/auth/authViewModel.test.cjs,UT-AUTH-011,BỘ TEST TRƯỚC,Mocked account/profile creation; not Firebase integration.
+UT-AUTH-010,forgot password validates email before Firebase call,unit/auth/authViewModel.test.cjs,UT-AUTH-019,BỘ TEST TRƯỚC,Invalid reset email rejected locally.
+UT-AUTH-011,forgot password sends reset email and displays success notice,unit/auth/authViewModel.test.cjs,UT-AUTH-018,BỘ TEST TRƯỚC,Mock-only: verifies call and in-app notice; does not verify email delivery or link.
+UT-AUTH-012,forgot password maps Firebase errors,unit/auth/authViewModel.test.cjs,UT-AUTH-019,BỘ TEST TRƯỚC,Mock-only Firebase error mapping; no real email service.
+UT-AUTH-013,logout calls Firebase signOut,unit/auth/authViewModel.test.cjs,UT-AUTH-020,BỘ TEST TRƯỚC,Checks signOut call only; auth-state listener transition is not exercised.
+UT-AUTH-014,logout exposes mapped error when signOut fails,unit/auth/authViewModel.test.cjs,UT-AUTH-020,BỘ TEST TRƯỚC,Checks signOut error handling only.
+UT-AUTH-015,stores only the trimmed email when remember-email is enabled,unit/auth/authViewModel.test.cjs,UT-AUTH-015,BỔ SUNG MỚI,"AsyncStorage setItem mock; email only, no password."
+UT-AUTH-016,removes the remembered email when the option is disabled,unit/auth/authViewModel.test.cjs,UT-AUTH-016,BỔ SUNG MỚI,AsyncStorage removeItem mock.
+UT-AUTH-017,keeps the view model usable and shows a notice when remembered-email storage fails,unit/auth/authViewModel.test.cjs,UT-AUTH-017,BỔ SUNG MỚI,Covers setItem rejection only; getItem effect is not executed by the harness.
+UT-AUTH-018,does not show registration as completed when profile persistence fails,unit/auth/authViewModel.test.cjs,UT-AUTH-014,BỔ SUNG MỚI,Mocked profile write failure after Auth signup.
+UT-AUTH-019,shows a non-blocking notice when removing the remembered email fails,unit/auth/authViewModel.test.cjs,UT-AUTH-017,BỔ SUNG MỚI,Covers removeItem rejection; getItem rejection remains untested.
+UT-CONFIG-001,email must follow the name@domain.tld format,unit/config/config.test.cjs,UT-AUTH-001,KẾ THỪA TỪ SOURCE,Email format validation.
+UT-CONFIG-002,email pattern is exported for the auth forms,unit/config/config.test.cjs,UT-AUTH-001,KẾ THỪA TỪ SOURCE,Exports same email pattern; implementation-level companion test.
+UT-CONFIG-003,password must have at least 6 characters,unit/config/config.test.cjs,UT-AUTH-004; UT-AUTH-005,KẾ THỪA TỪ SOURCE,Minimum password length; current test covers boundary.
+UT-CONFIG-004,Firebase auth errors are mapped to Vietnamese messages,unit/config/config.test.cjs,UT-AUTH-008; UT-AUTH-009; UT-AUTH-010,KẾ THỪA TỪ SOURCE,Error-to-message mapping; only selected Firebase codes.
+UT-COURSE-001,corrects stored GK and CK values when the reversed order matches the saved total,unit/models/courseModel.test.cjs,UT-MOD-001; UT-GRADE-014,KẾ THỪA TỪ SOURCE,Grade component reconciliation while reading course model.
+UT-COURSE-002,normalizes a conflicting old total on read and derives all stored grade fields on write,unit/models/courseModel.test.cjs,UT-MOD-001; UT-MOD-003,KẾ THỪA TỪ SOURCE,Canonical model serialization and grade derivation.
+UT-COURSE-003,"can read an old course with only a 4-point grade, including zero",unit/models/courseModel.test.cjs,UT-MOD-002; UT-GRADE-021,KẾ THỪA TỪ SOURCE,"Legacy 4-point/letter fallback, including zero."
+UT-COURSE-004,an explicitly pending legacy record with a draft total cannot be finalized with the semester,unit/models/courseModel.test.cjs,UT-SEM-009; UT-SEM-010,KẾ THỪA TỪ SOURCE,Pending legacy record is not finalized.
+UT-PROFILE-001,derives avatar initials from the first and last name,unit/models/profileModels.test.cjs,—,BỘ TEST TRƯỚC,Source-derived avatar initials helper.
+UT-PROFILE-002,reads canonical academic profile fields with legacy fallback,unit/models/profileModels.test.cjs,UT-MOD-001; UT-MOD-002,BỘ TEST TRƯỚC,Canonical/legacy profile field mapping.
+UT-PROFILE-003,serializes academic profile updates using the model field names,unit/models/profileModels.test.cjs,UT-MOD-001,BỘ TEST TRƯỚC,Profile update serialization.
+UT-PROFILE-004,falls back to safe defaults for malformed numeric profile fields,unit/models/profileModels.test.cjs,UT-MOD-003,BỔ SUNG MỚI,Malformed numeric values use model defaults rather than NaN.
+UT-REMINDER-MODEL-001,converts dates between database and UI formats,unit/models/reminderModel.test.cjs,UT-MOD-001; UT-MOD-002,BỘ TEST TRƯỚC,Date conversion utility.
+UT-REMINDER-MODEL-002,reads legacy course_id and reminder field aliases,unit/models/reminderModel.test.cjs,UT-MOD-001; UT-MOD-002,BỘ TEST TRƯỚC,Legacy aliases and mapping.
+UT-REMINDER-MODEL-003,serializes reminders with canonical enrollment and exam fields,unit/models/reminderModel.test.cjs,UT-MOD-001,BỘ TEST TRƯỚC,Canonical Firestore serialization.
+UT-SEM-001,"orders semesters by academic year and then HK1, HK2, and summer",unit/models/semesterModel.test.cjs,UT-SEM-007,KẾ THỪA TỪ SOURCE,Sort order by academic year and term.
+UT-SEM-002,marks earlier semesters in the same year as unconfirmed,unit/models/semesterModel.test.cjs,UT-SEM-007,KẾ THỪA TỪ SOURCE,Historical semester display status.
+UT-SEM-003,confirms only semesters where every course has a completed status and valid result,unit/models/semesterModel.test.cjs,UT-SEM-008; UT-SEM-009; UT-SEM-010,KẾ THỪA TỪ SOURCE,"Confirmation eligibility, including pending/completed states."
+UT-SEM-004,serializes a new semester with its owner and initial summary values,unit/models/semesterModel.test.cjs,UT-SEM-001,BỔ SUNG MỚI,Model serialization only; does not test duplicate prevention.
+UT-SEM-005,maps legacy semester fields and normalizes display status,unit/models/semesterModel.test.cjs,UT-MOD-001; UT-MOD-002,BỔ SUNG MỚI,Legacy field mapping and status normalization.
+UT-SEM-006,refuses to persist semester GPA summary when grades are incomplete,unit/models/semesterModel.test.cjs,UT-SEM-008,BỔ SUNG MỚI,Rejects incomplete summary before persistence.
+UT-SEM-007,requires at least one graded course and prevents confirming a completed semester,unit/models/semesterModel.test.cjs,UT-SEM-009; UT-SEM-010; UT-SEM-012,BỔ SUNG MỚI,Pending/completed/empty-semester confirmation boundaries.
+UT-SEM-008,creates the completed status update explicitly,unit/models/semesterModel.test.cjs,UT-SEM-010,BỔ SUNG MỚI,Status update payload.
+UT-REPO-001,uses compact IDs and applies the last four UID characters on cross-account collisions,unit/repositories/firebaseRepository.test.cjs,UT-ID-001; UT-ID-003,KẾ THỪA TỪ SOURCE,Mocked repository collision handling; not concurrent multi-client test.
+UT-REPO-002,increments same-owner collisions and also protects collisions with a reused UID suffix,unit/repositories/firebaseRepository.test.cjs,UT-ID-001; UT-ID-003,KẾ THỪA TỪ SOURCE,Mocked collision suffix/increment logic.
+UT-REPO-003,updates the actual forecast ID and keeps new forecast IDs compact for legacy enrollments,unit/repositories/firebaseRepository.test.cjs,—,KẾ THỪA TỪ SOURCE,Source-derived forecast ID migration behavior.
+UT-REPO-004,loads old and new courses and reminders together and preserves legacy links after a save,unit/repositories/firebaseRepository.test.cjs,IT-FB-006,KẾ THỪA TỪ SOURCE,Mocked repository compatibility only; not a Firebase integration test.
+UT-REPO-005,loads the canonical academic profile and the avatar initials stored on the account,unit/repositories/firebaseRepository.test.cjs,UT-AUTH-011; UT-MOD-001,KẾ THỪA TỪ SOURCE,Reads canonical profile and avatar values.
+UT-REPO-006,saves the displayed semester totals together with confirmation and protects the finalized snapshot,unit/repositories/firebaseRepository.test.cjs,UT-SEM-008; UT-SEM-010,KẾ THỪA TỪ SOURCE,Mocked transaction behavior for semester finalization.
+UT-REPO-007,creates a missing academic profile when the user document already exists,unit/repositories/firebaseRepository.test.cjs,UT-AUTH-012,BỔ SUNG MỚI,Mocked missing academic profile recovery.
+UT-REPO-008,creates a missing user document without duplicating an existing academic profile,unit/repositories/firebaseRepository.test.cjs,UT-AUTH-013,BỔ SUNG MỚI,Mocked missing user document recovery; no live Firestore.
+UT-CLOCK-001,formats the current time as HH:MM with leading zeros,unit/services/clockService.test.cjs,UT-CLOCK-001,KẾ THỪA TỪ SOURCE,Clock time formatting; not countdown scheduling.
+UT-CLOCK-002,status bar clock reflects the real current time,unit/services/clockService.test.cjs,—,KẾ THỪA TỪ SOURCE,Source-derived check against system current time; time-sensitive.
+UT-CLOCK-003,formats the current date with Vietnamese weekday,unit/services/clockService.test.cjs,—,KẾ THỪA TỪ SOURCE,Source-derived Vietnamese date formatting.
+UT-CLOCK-004,formats leap-day dates without changing the calendar day,unit/services/clockService.test.cjs,UT-CLOCK-002,BỔ SUNG MỚI,Leap-day Date formatting; not full timezone behavior.
+UT-ID-001,normalizes Vietnamese course names without diacritics,unit/services/courseIdService.test.cjs,UT-ID-002,BỘ TEST TRƯỚC,Vietnamese diacritic normalization.
+UT-ID-002,preserves uppercase one-word course codes,unit/services/courseIdService.test.cjs,UT-ID-002,BỘ TEST TRƯỚC,One-word uppercase course code.
+UT-ID-003,"creates course, catalog, semester, forecast and reminder IDs",unit/services/courseIdService.test.cjs,UT-ID-002; UT-ID-003,BỘ TEST TRƯỚC,Stable IDs for course/catalog/semester/forecast/reminder.
+UT-ID-004,compacts legacy enrollment IDs,unit/services/courseIdService.test.cjs,—,BỘ TEST TRƯỚC,Source-derived compaction of legacy enrollment IDs.
+UT-FC-001,calculates remaining final-exam weight from CC and GK,unit/services/forecastService.test.cjs,UT-FC-001,BỘ TEST TRƯỚC,Remaining final weight.
+UT-FC-002,calculates the required final score for a target total,unit/services/forecastService.test.cjs,UT-FC-001,BỘ TEST TRƯỚC,Required final score.
+UT-FC-003,supports zero-weight components without requiring their scores,unit/services/forecastService.test.cjs,UT-FC-001; UT-FC-003,BỘ TEST TRƯỚC,Zero-weight component handling.
+UT-FC-004,marks impossible targets when required final score exceeds ten,unit/services/forecastService.test.cjs,UT-FC-005,BỘ TEST TRƯỚC,Required score greater than ten.
+UT-FC-005,returns insufficient data when a weighted component score is missing,unit/services/forecastService.test.cjs,UT-FC-002,BỘ TEST TRƯỚC,Missing weighted component score.
+UT-FC-006,does not calculate a CK forecast when the remaining CK weight is zero,unit/services/forecastService.test.cjs,UT-FC-003,BỔ SUNG MỚI,Zero remaining CK weight.
+UT-FC-007,treats a required CK score of exactly ten as feasible,unit/services/forecastService.test.cjs,UT-FC-004,BỔ SUNG MỚI,Exactly ten required final score.
+UT-FC-008,identifies a target already achieved before the final exam,unit/services/forecastService.test.cjs,UT-FC-006,BỔ SUNG MỚI,Negative required score means target already achieved.
+UT-IMP-001,imports a UniGrade CSV with a UTF-8 BOM and escaped Vietnamese course names,unit/services/gradeImportService.test.cjs,UT-IMP-001; UT-IMP-005; UT-IMP-006,KẾ THỪA TỪ SOURCE,"CSV parser with BOM, quoted Vietnamese text and commas."
+UT-IMP-002,validates semicolon-separated CSV and accepts a comma decimal score,unit/services/gradeImportService.test.cjs,UT-IMP-005; UT-IMP-006,KẾ THỪA TỪ SOURCE,Semicolon CSV and decimal comma.
+UT-IMP-003,derives the 10-point total from an imported 4-point grade,unit/services/gradeImportService.test.cjs,UT-IMP-001,KẾ THỪA TỪ SOURCE,Derives grade from imported 4-point score.
+UT-IMP-004,derives a failing total from an imported letter grade,unit/services/gradeImportService.test.cjs,UT-IMP-001,KẾ THỪA TỪ SOURCE,Derives grade from imported letter.
+UT-IMP-005,derives the 10-point total for a newly imported course with a 4-point grade,unit/services/gradeImportService.test.cjs,UT-IMP-001,KẾ THỪA TỪ SOURCE,New course conversion.
+UT-IMP-006,prefers weighted component grades over conflicting imported totals and letters,unit/services/gradeImportService.test.cjs,UT-IMP-001; UT-GRADE-025,KẾ THỪA TỪ SOURCE,Component scores take precedence over conflicting imported totals.
+UT-IMP-007,calculates a new course total from components when imported totals conflict,unit/services/gradeImportService.test.cjs,UT-IMP-001; UT-GRADE-025,KẾ THỪA TỪ SOURCE,New course total derived from components.
+UT-IMP-008,corrects reversed GK and CK columns when the swapped scores match Excel total,unit/services/gradeImportService.test.cjs,UT-IMP-001; UT-GRADE-014,KẾ THỪA TỪ SOURCE,Reconciles reversed GK/CK values.
+UT-IMP-009,calculates existing-course totals from components when Excel has no total scale columns,unit/services/gradeImportService.test.cjs,UT-IMP-001,KẾ THỪA TỪ SOURCE,Existing course import without total columns.
+UT-IMP-010,calculates new-course totals from components when Excel has no total scale columns,unit/services/gradeImportService.test.cjs,UT-IMP-001,KẾ THỪA TỪ SOURCE,New course import without total columns.
+UT-IMP-011,rejects a sheet missing the Học kỳ column,unit/services/gradeImportService.test.cjs,UT-IMP-002,KẾ THỪA TỪ SOURCE,Missing semester header.
+UT-IMP-012,rejects a sheet missing the Tên môn column,unit/services/gradeImportService.test.cjs,UT-IMP-003,KẾ THỪA TỪ SOURCE,Missing course-name header.
+UT-IMP-013,rejects a sheet missing the Số TC column,unit/services/gradeImportService.test.cjs,UT-IMP-004,KẾ THỪA TỪ SOURCE,Missing credit header.
+UT-IMP-014,rejects a sheet missing the Trọng số column,unit/services/gradeImportService.test.cjs,UT-IMP-004,KẾ THỪA TỪ SOURCE,Missing weight header.
+UT-IMP-015,rejects a sheet missing every grade column,unit/services/gradeImportService.test.cjs,UT-IMP-004,KẾ THỪA TỪ SOURCE,Missing all grade columns.
+UT-IMP-016,accepts a 5-column sheet and lists nothing missing,unit/services/gradeImportService.test.cjs,UT-IMP-001,KẾ THỪA TỪ SOURCE,Valid five-column header.
+UT-IMP-017,getMissingImportHeaderColumns reports all five groups when nothing matches,unit/services/gradeImportService.test.cjs,UT-IMP-002; UT-IMP-003; UT-IMP-004,KẾ THỪA TỪ SOURCE,Reports missing header groups.
+UT-IMP-018,rejects every field in a malformed row before it can overwrite an earlier valid row,unit/services/gradeImportService.test.cjs,UT-IMP-013,KẾ THỪA TỪ SOURCE,Parser rejects malformed row; does not prove Firestore atomic rollback.
+UT-IMP-019,preserves component precision and derives outcome consistently from the rounded 10-point total,unit/services/gradeImportService.test.cjs,UT-GRADE-014; UT-GRADE-015,KẾ THỪA TỪ SOURCE,Rounded grade outcome after import.
+UT-IMP-020,rejects malformed academic-year ranges and unsupported semester numbers,unit/services/gradeImportService.test.cjs,UT-IMP-011,KẾ THỪA TỪ SOURCE,Rejects invalid academic-year range and semester zero.
+UT-IMP-021,rejects unknown formula tokens and accepts supported CC aliases,unit/services/gradeImportService.test.cjs,UT-IMP-008,KẾ THỪA TỪ SOURCE,Rejects unknown formula token; accepts BT alias.
+UT-IMP-022,returns an empty parse result for an empty sheet or a header-only sheet,unit/services/gradeImportService.test.cjs,UT-IMP-014,KẾ THỪA TỪ SOURCE,Empty sheet/header-only sheet.
+UT-IMP-023,parses percentage-form formulas into normalized component weights,unit/services/gradeImportService.test.cjs,UT-IMP-007; UT-IMP-009,KẾ THỪA TỪ SOURCE,Percent-formula parsing and normalization.
+UT-GRADE-001,clears scores for zero-weight components while retaining enabled component grades,unit/services/gradeService.test.cjs,UT-GRADE-011,KẾ THỪA TỪ SOURCE,Clears disabled zero-weight score.
+UT-GRADE-002,keeps entered scores when all component weights are positive,unit/services/gradeService.test.cjs,UT-GRADE-011,KẾ THỪA TỪ SOURCE,Preserves active component scores.
+UT-GRADE-003,swaps GK and CK only when the swapped total matches the official total,unit/services/gradeService.test.cjs,UT-GRADE-014,KẾ THỪA TỪ SOURCE,Swaps GK/CK only when official total matches.
+UT-GRADE-004,preserves GK and CK when the current total already matches,unit/services/gradeService.test.cjs,UT-GRADE-014,KẾ THỪA TỪ SOURCE,Preserves already-correct order.
+UT-GRADE-005,"uses the rounded 10-point score for the letter, GPA, and earned credits",unit/services/gradeService.test.cjs,UT-GRADE-014; UT-GRADE-015; UT-GRADE-022,KẾ THỪA TỪ SOURCE,"Rounding, letter/GPA and credits; policy threshold still requires confirmation."
+UT-GRADE-006,"rejects invalid input without coercing it into a grade, course credit, or GPA",unit/services/gradeService.test.cjs,UT-GRADE-003; UT-GRADE-004; UT-GRADE-006; UT-GRADE-018; UT-GRADE-019; UT-GRADE-020,KẾ THỪA TỪ SOURCE,Invalid grades/credits/GPA plus valid credit bounds.
+UT-GRADE-007,accepts the minimum and maximum valid 10-point scores,unit/services/gradeService.test.cjs,UT-GRADE-001; UT-GRADE-002,BỔ SUNG MỚI,Score boundary 0 and 10.
+UT-GRADE-008,"rejects scores below zero, above ten, and malformed numeric text",unit/services/gradeService.test.cjs,UT-GRADE-003; UT-GRADE-004; UT-GRADE-006,BỔ SUNG MỚI,Out-of-range and malformed grades.
+UT-GRADE-009,treats a blank score as not entered rather than zero,unit/services/gradeService.test.cjs,UT-GRADE-007,BỔ SUNG MỚI,Blank score is not zero.
+UT-GRADE-010,rejects component weights whose total is not exactly one hundred,unit/services/gradeService.test.cjs,UT-GRADE-008; UT-GRADE-009,BỔ SUNG MỚI,Weight sum boundary.
+UT-GRADE-011,rejects negative or over-one-hundred component weights,unit/services/gradeService.test.cjs,UT-GRADE-010,BỔ SUNG MỚI,Negative and over-100 weights.
+UT-GRADE-012,calculates a course whose only enabled component has one-hundred-percent weight,unit/services/gradeService.test.cjs,UT-GRADE-012,BỔ SUNG MỚI,"Two zero-weight components, one 100% component."
+UT-GRADE-013,"calculates a weighted total from CC, GK, and CK",unit/services/gradeService.test.cjs,UT-GRADE-013,BỔ SUNG MỚI,Weighted total 7.6.
+UT-GRADE-014,calculates GPA by credit weighting and separates earned and failed credits,unit/services/gradeService.test.cjs,UT-GRADE-017; UT-GRADE-022,BỔ SUNG MỚI,Credit-weighted GPA and earned/failed credits.
+UT-GRADE-015,returns zero averages when no course has a final grade,unit/services/gradeService.test.cjs,UT-GRADE-023,BỔ SUNG MỚI,No graded courses.
+UT-REM-001,only offers exams with a positive course weight and a missing score,unit/services/reminderService.test.cjs,UT-REM-001; UT-REM-002; UT-REM-003; UT-REM-004,KẾ THỪA TỪ SOURCE,Exam eligibility by weights and entered scores.
+UT-REM-002,an existing final reminder blocks only its own type while both exam scores are missing,unit/services/reminderService.test.cjs,UT-REM-012,KẾ THỪA TỪ SOURCE,Duplicate reminder type for same enrollment.
+UT-REM-003,a final component score leaves an ungraded midterm eligible until the course has a final result,unit/services/reminderService.test.cjs,UT-REM-003; UT-REM-004,KẾ THỪA TỪ SOURCE,GK remains eligible when CK score exists but total not final.
+UT-REM-004,grade updates remove only obsolete reminders for the same enrollment and preserve acknowledged records,unit/services/reminderService.test.cjs,UT-REM-024,KẾ THỪA TỪ SOURCE,"Deletes obsolete pending reminder for same enrollment, preserving acknowledged."
+UT-REM-005,requires the alarm to be strictly after now and before the exam,unit/services/reminderService.test.cjs,UT-REM-013; UT-REM-014; UT-REM-015,KẾ THỪA TỪ SOURCE,Alarm boundaries.
+UT-REM-006,auto-show accepts alarms from now through the ten-minute grace window,unit/services/reminderService.test.cjs,UT-REM-020,KẾ THỪA TỪ SOURCE,Grace window inclusion.
+UT-REM-007,"reports whole minutes since the alarm, including across midnight",unit/services/reminderService.test.cjs,UT-REM-020,KẾ THỪA TỪ SOURCE,Elapsed time calculation across midnight.
+UT-REM-008,"auto-show skips acknowledged, stale, future, and already-shown alarms",unit/services/reminderService.test.cjs,UT-REM-019; UT-REM-021,KẾ THỪA TỪ SOURCE,Auto-show selection and skip rules.
+UT-REM-009,keeps a scheduled December alarm separate from its exam date and current November time,unit/services/reminderService.test.cjs,UT-REM-015; UT-REM-017,KẾ THỪA TỪ SOURCE,Scheduled alarm date separate from exam date.
+UT-REM-010,a same-day exam that has already started cannot trigger an alarm,unit/services/reminderService.test.cjs,UT-REM-019,KẾ THỪA TỪ SOURCE,Exam already started suppresses alarm.
+UT-REM-011,"snooze moves the next alarm ten minutes forward, including across midnight",unit/services/reminderService.test.cjs,UT-REM-016; UT-REM-017,KẾ THỪA TỪ SOURCE,Snooze across midnight; month/year boundary not yet exercised.
+UT-REM-012,exam countdown and period labels reflect the scheduled local exam time,unit/services/reminderService.test.cjs,UT-REM-019,KẾ THỪA TỪ SOURCE,Countdown and period labels.
+UT-REM-013,reminders whose exam date already passed are no longer active,unit/services/reminderService.test.cjs,UT-REM-021,KẾ THỪA TỪ SOURCE,Past exam day not active.
+UT-REM-014,auto-show never reopens the shade for a reminder whose exam date passed,unit/services/reminderService.test.cjs,UT-REM-021,KẾ THỪA TỪ SOURCE,Past exam day not auto-shown.
+UT-REM-015,a passed reminder no longer blocks creating a new schedule for the same course,unit/services/reminderService.test.cjs,UT-REM-010; UT-REM-012,KẾ THỪA TỪ SOURCE,Passed reminder no longer blocks a new schedule.
+UT-REM-016,rejects impossible calendar dates and out-of-range times,unit/services/reminderService.test.cjs,UT-REM-008; UT-REM-009,BỔ SUNG MỚI,Invalid calendar date and time.
+UT-REM-017,rejects duplicate pending reminder type and accepts acknowledged history,unit/services/reminderService.test.cjs,UT-REM-010; UT-REM-011,BỔ SUNG MỚI,Duplicate pending type; acknowledged history excluded.
+UT-REM-018,rejects a duplicate exam time belonging to another course,unit/services/reminderService.test.cjs,UT-REM-010,BỔ SUNG MỚI,Duplicate exam slot across courses.
+UT-REM-019,enforces alarm time strictly between now and exam time,unit/services/reminderService.test.cjs,UT-REM-013; UT-REM-014; UT-REM-015,BỔ SUNG MỚI,Alarm must be strictly between now and exam.
+UT-REM-020,includes both endpoints of the alarm auto-show grace window,unit/services/reminderService.test.cjs,UT-REM-020,BỔ SUNG MỚI,Both grace-window endpoints included.
+UT-RET-001,rejects the whole Excel import when the same course is already passed or pending,unit/services/retakeService.test.cjs,UT-RET-002; UT-RET-004; UT-RET-005; UT-RET-012,KẾ THỪA TỪ SOURCE,Import blocker for passed/pending/duplicate attempts.
+UT-RET-002,allows an F course to be retaken but rejects another duplicate attempt in the same import,unit/services/retakeService.test.cjs,UT-RET-003; UT-RET-008; UT-RET-012,KẾ THỪA TỪ SOURCE,Allows failed retake; blocks duplicate row in same import.
+UT-RET-003,keeps the earlier result in CPA until the retake has a final grade,unit/services/retakeService.test.cjs,UT-RET-009; UT-RET-010,KẾ THỪA TỪ SOURCE,CPA retains old result until retake is graded.
+UT-RET-004,matches course attempts regardless of Vietnamese diacritics and letter case,unit/services/retakeService.test.cjs,UT-RET-006; UT-RET-007,BỔ SUNG MỚI,Name normalization across diacritics/case/spacing.
+UT-RET-005,increments attempt number after the highest existing attempt,unit/services/retakeService.test.cjs,UT-RET-008,BỔ SUNG MỚI,Next attempt number.
+UT-RET-006,offers the next retake attempt after the latest failed attempt,unit/services/retakeService.test.cjs,UT-RET-003; UT-RET-008,BỔ SUNG MỚI,Retake preview after failed attempt.
+UT-RET-007,a completed later retake replaces the full prior retake chain in CPA,unit/services/retakeService.test.cjs,UT-RET-009; UT-RET-011,BỔ SUNG MỚI,Multi-level retake chain replacement.
+UT-RET-008,treats a course with no previous attempt as a new first attempt,unit/services/retakeService.test.cjs,UT-RET-001,BỔ SUNG MỚI,No previous attempt returns new-course preview.
+UT-RET-009,blocks adding the same course again in the same semester,unit/services/retakeService.test.cjs,UT-RET-005,BỔ SUNG MỚI,Same-semester duplicate is blocked.
+UT-SEM-VM-001,rejects a semester year whose end year is not the following year,unit/viewmodels/semesterViewModel.test.cjs,UT-SEM-005,BỔ SUNG MỚI,ViewModel validates academic-year range.
+UT-SEM-VM-002,blocks a duplicate semester name and academic year,unit/viewmodels/semesterViewModel.test.cjs,UT-SEM-002,BỔ SUNG MỚI,ViewModel blocks duplicate name/year.
+UT-SEM-VM-003,enforces the configured maximum number of semesters,unit/viewmodels/semesterViewModel.test.cjs,UT-SEM-003,BỔ SUNG MỚI,ViewModel enforces configured maximum semester count.

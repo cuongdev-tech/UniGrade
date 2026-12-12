@@ -1,0 +1,14 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Danh sách Học kỳ.*"
+- tapOn: "+ Thêm kỳ mới"
+- assertVisible: "Quản lý Học kỳ (CRUD)"
+- tapOn: "Ví dụ: Học kỳ 1"
+- inputText: "Học kỳ 2"
+- tapOn: "YYYY - YYYY"
+- inputText: "2026 - 2027"
+- tapOn: "Lưu Học kỳ"
+- scrollUntilVisible:
+    element: "Học kỳ 2 (2026 - 2027)"

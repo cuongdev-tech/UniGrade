@@ -1,0 +1,114 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Nhắc thi"
+- tapOn: "Nhắc thi"
+- assertVisible: "+ Thêm lịch nhắc thi mới"
+- tapOn: "+ Thêm lịch nhắc thi mới"
+- assertVisible: "Thêm Lịch Nhắc Thi Mới"
+- tapOn: ""
+- tapOn:
+    point: "50%,30%"
+- tapOn: "Thi Cuối kỳ"
+
+#Chọn ngày/giờ quá khứ
+- tapOn: 
+    text: "DD/MM/YYYY"
+    point: "95%,50%"
+- eraseText: 15
+- inputText: "20/11/2026"
+- tapOn: 
+    text: "HH:MM"
+    point: "95%,50%"
+- eraseText: 10
+- inputText: "07:00"
+- tapOn: 
+    text: "Phòng thi"
+    point: "95%,50%"
+- eraseText: 10
+- inputText: "H101"
+- tapOn: 
+    text: "DD/MM/YYYY"
+    index: 1
+    point: "95%,50%"
+- eraseText: 15
+- inputText: "20/11/2026"
+- tapOn: 
+    text: "HH:MM"
+    index: 1
+    point: "95%,50%"
+- eraseText: 10
+- inputText: "06:00"
+- tapOn: " Lưu & Bật Hẹn Giờ Nhắc Thi"
+- assertVisible: "Ngày giờ thi không được nhỏ hơn thời điểm hiện tại."
+
+#Chọn trùng lịch thi môn khác
+- tapOn: 
+    text: "DD/MM/YYYY"
+    point: "95%,50%"
+- eraseText: 15
+- inputText: "02/12/2026"
+- tapOn: 
+    text: "HH:MM"
+    point: "95%,50%"
+- eraseText: 10
+- inputText: "09:00"
+- tapOn: 
+    text: "DD/MM/YYYY"
+    index: 1
+    point: "95%,50%"
+- eraseText: 15
+- inputText: "02/12/2026"
+- tapOn: 
+    text: "HH:MM"
+    index: 1
+    point: "95%,50%"
+- eraseText: 10
+- inputText: "07:00"
+- tapOn: " Lưu & Bật Hẹn Giờ Nhắc Thi"
+- tapOn: " Lưu & Bật Hẹn Giờ Nhắc Thi"
+- assertVisible: "Trùng lịch thi! Bạn đã có ca thi môn khác vào đúng ngày và giờ này."
+
+#Đặt báo thức trước hiện tại và sau giờ thi
+- tapOn: 
+    text: "DD/MM/YYYY"
+    point: "95%,50%"
+- eraseText: 15
+- inputText: "04/12/2026"
+- tapOn: 
+    text: "HH:MM"
+    point: "95%,50%"
+- eraseText: 10
+- inputText: "13:00"
+- tapOn: 
+    text: "DD/MM/YYYY"
+    index: 1
+    point: "95%,50%"
+- eraseText: 15
+- inputText: "01/11/2026"
+- tapOn: 
+    text: "HH:MM"
+    index: 1
+    point: "95%,50%"
+- eraseText: 10
+- inputText: "07:00"
+- tapOn: " Lưu & Bật Hẹn Giờ Nhắc Thi"
+- tapOn: " Lưu & Bật Hẹn Giờ Nhắc Thi"
+- assertVisible: "Thời điểm báo thức phải sau thời điểm hiện tại."
+
+- tapOn: 
+    text: "DD/MM/YYYY"
+    index: 1
+    point: "95%,50%"
+- eraseText: 15
+- inputText: "04/12/2026"
+- tapOn: 
+    text: "HH:MM"
+    index: 1
+    point: "95%,50%"
+- eraseText: 10
+- inputText: "13:01"
+- tapOn: " Lưu & Bật Hẹn Giờ Nhắc Thi"
+- tapOn: " Lưu & Bật Hẹn Giờ Nhắc Thi"
+- assertVisible: "Thời điểm báo thức phải trước giờ thi."

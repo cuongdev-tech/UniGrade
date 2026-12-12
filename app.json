@@ -5,7 +5,10 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "plugins": ["expo-notifications", "./plugins/withCsvDownloads.js"],
+    "plugins": [
+      "expo-notifications",
+      "./plugins/withCsvDownloads.js"
+    ],
     "splash": {
       "backgroundColor": "#F8FAFC"
     },
@@ -14,7 +17,9 @@
     },
     "android": {
       "package": "com.project.unigrade",
-      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#2563EB"
       }

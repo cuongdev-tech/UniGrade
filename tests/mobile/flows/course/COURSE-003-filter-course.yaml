@@ -1,0 +1,57 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Môn học"
+- tapOn: "Môn học"
+#Lọc theo học kỳ
+- assertVisible: "Tất cả học kỳ"
+- tapOn: "Tất cả học kỳ"
+- tapOn:
+    point: "60%,40%"
+- scrollUntilVisible:
+    element: "Kỹ thuật lập trình.*"
+- scrollUntilVisible:
+    element: "Giải tích 1.*"
+- assertNotVisible: "Giải tích 2"
+
+- scrollUntilVisible:
+    element: "Môn học & Bảng điểm"
+- tapOn: "Học kỳ 1 \\(2025 - 2026\\)"
+- tapOn:
+    point: "60%,50%"
+- scrollUntilVisible:
+    element: "Giải tích 2.*"
+- assertNotVisible: "Kỹ thuật lập trình.*"
+
+- scrollUntilVisible:
+    element: "Môn học & Bảng điểm"
+- tapOn: "Học kỳ 2 \\(2025 - 2026\\)"
+- tapOn:
+    point: "60%,35%"
+
+#Lọc theo tình trạng
+- assertVisible: "Tất cả.*"
+- tapOn: "Tất cả.*"
+
+- tapOn: "Đã đạt.*"
+- tapOn: "Đã đạt.*"
+- scrollUntilVisible:
+    element: "Kỹ thuật lập trình (Đã đạt)"
+- assertNotVisible: "Giải tích 1 (Trượt - Học lại)"
+- assertNotVisible: "Giải tích 2"
+    
+- tapOn: "Chờ điểm.*"
+- scrollUntilVisible:
+    element: "Giải tích 2"
+- assertNotVisible: "Kỹ thuật lập trình (Đã đạt)"
+- assertNotVisible: "Giải tích 1 (Trượt - Học lại)"
+
+#Kết hợp cả 2
+- tapOn: "Đã đạt.*"
+- tapOn: "Tất cả học kỳ"
+- tapOn:
+    point: "60%,40%"
+- scrollUntilVisible:
+    element: "Kỹ thuật lập trình (Đã đạt)"
+- assertNotVisible: "Giải tích 1 (Trượt - Học lại)"

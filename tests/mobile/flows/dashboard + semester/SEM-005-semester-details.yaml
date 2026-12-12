@@ -1,0 +1,16 @@
+appId: com.project.unigrade
+---
+- launchApp:
+    clearKeychain: false
+- assertVisible: "Danh sách Học kỳ.*"
+- copyTextFrom:
+    text: "2 học phần • Đạt 2/7 TC (Trượt 5 TC)"
+- evalScript: ${output.semesterCourse = maestro.copiedText.substring(0, 1)}
+- evalScript: ${output.semesterCredits = maestro.copiedText.match(/Đạt\s*(\d+\/\d+)/)[1].replace("/", " / ")}
+- copyTextFrom:
+    text: "GPA: 0.86"
+- evalScript: ${output.semesterGpa = maestro.copiedText.match(/GPA:\s*(\d+\.\d+)/)[1]}
+- tapOn: "Học kỳ 1 (2025 - 2026)"
+- assertVisible: "${output.semesterGpa} / 4.0"
+- assertVisible: "${output.semesterCredits} TC"
+- assertVisible: "Tổng ${output.semesterCourse} học phần trong kỳ.*"

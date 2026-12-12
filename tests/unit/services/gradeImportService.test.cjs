@@ -8,7 +8,6 @@ const {
   buildCourseFromImportRow,
   parseGradeSheet,
   readGradeImportRows,
-  getMissingImportHeaderColumns,
   parseSemesterLabel,
   parseGradeFormula,
 } = require('../../../src/services/gradeImportService');
@@ -193,69 +192,123 @@ test('UT-IMP-010: calculates new-course totals from components when Excel has no
   assert.equal(imported.badge, 'B (3.0)');
 });
 
-// ---------- Bắt buộc đủ 5 cột ----------
-test('UT-IMP-011: rejects a sheet missing the Học kỳ column', () => {
+// ---------- Chấp nhận thiếu cột; chỉ xử lý/gán môn khi đủ thông tin cần thiết ----------
+test('UT-IMP-011: accepts a sheet without the Học kỳ column and infers semester from the matched course', () => {
   const result = parseGradeSheet(
     [['Tên môn học', 'Số TC', 'Trọng số', 'Điểm'], ['Cơ sở dữ liệu', '3', FORMULA, '8']],
     [existingCourse]
   );
-  assert.equal(result.headerRowIndex, -1);
-  assert.deepEqual(result.missingColumns, ['Học kỳ']);
+
+  assert.equal(result.headerRowIndex, 0);
+  assert.deepEqual(result.invalidRows, []);
+  assert.deepEqual(result.rowsToAssign, []);
+  assert.equal(result.creditsBySubject.get(existingCourse.id), 3);
+  assert.equal(result.total10BySubject.get(existingCourse.id), 8);
+
+  const [updated] = applyImportedGrades([existingCourse], result);
+  assert.equal(updated.total, '8.00');
 });
 
-test('UT-IMP-012: rejects a sheet missing the Tên môn column', () => {
+test('UT-IMP-012: accepts a sheet without the Tên môn column and matches an existing course by course code', () => {
+  const courseWithCode = { ...existingCourse, courseCode: 'DB01' };
   const result = parseGradeSheet(
-    [['Học kỳ', 'Số TC', 'Trọng số', 'Điểm'], ['Học kỳ 1 (2025 - 2026)', '3', FORMULA, '8']],
-    [existingCourse]
+    [['Học kỳ', 'Mã môn', 'Số TC', 'Trọng số', 'Điểm'],
+      ['Học kỳ 1 (2025 - 2026)', 'DB01', '3', FORMULA, '8']],
+    [courseWithCode]
   );
-  assert.equal(result.headerRowIndex, -1);
-  assert.ok(result.missingColumns.includes('Tên môn'));
+
+  assert.equal(result.headerRowIndex, 0);
+  assert.deepEqual(result.invalidRows, []);
+  assert.deepEqual(result.rowsToAssign, []);
+  assert.equal(result.total10BySubject.get(courseWithCode.id), 8);
+
+  const [updated] = applyImportedGrades([courseWithCode], result);
+  assert.equal(updated.total, '8.00');
 });
 
-test('UT-IMP-013: rejects a sheet missing the Số TC column', () => {
+test('UT-IMP-013: accepts a sheet without the Số TC column and preserves existing credits', () => {
   const result = parseGradeSheet(
     [['Học kỳ', 'Tên môn học', 'Trọng số', 'Điểm'],
       ['Học kỳ 1 (2025 - 2026)', 'Cơ sở dữ liệu', FORMULA, '8']],
     [existingCourse]
   );
-  assert.equal(result.headerRowIndex, -1);
-  assert.deepEqual(result.missingColumns, ['Số TC']);
+
+  assert.equal(result.headerRowIndex, 0);
+  assert.deepEqual(result.invalidRows, []);
+  assert.equal(result.creditsBySubject.has(existingCourse.id), false);
+  assert.equal(result.total10BySubject.get(existingCourse.id), 8);
+
+  const [updated] = applyImportedGrades([existingCourse], result);
+  assert.equal(updated.credits, existingCourse.credits);
+  assert.equal(updated.total, '8.00');
 });
 
-test('UT-IMP-014: rejects a sheet missing the Trọng số column', () => {
+test('UT-IMP-014: accepts a sheet without the Trọng số column and preserves existing weights', () => {
   const result = parseGradeSheet(
     [['Học kỳ', 'Tên môn học', 'Số TC', 'Điểm'],
       ['Học kỳ 1 (2025 - 2026)', 'Cơ sở dữ liệu', '3', '8']],
     [existingCourse]
   );
-  assert.equal(result.headerRowIndex, -1);
-  assert.deepEqual(result.missingColumns, ['Trọng số']);
+
+  assert.equal(result.headerRowIndex, 0);
+  assert.deepEqual(result.invalidRows, []);
+  assert.equal(result.weightsBySubject.has(existingCourse.id), false);
+  assert.equal(result.total10BySubject.get(existingCourse.id), 8);
+
+  const [updated] = applyImportedGrades([existingCourse], result);
+  assert.deepEqual(updated.weights, existingCourse.weights);
+  assert.equal(updated.total, '8.00');
 });
 
-test('UT-IMP-015: rejects a sheet missing every grade column', () => {
+test('UT-IMP-015: accepts a sheet without grade columns and does not replace existing grades with blanks', () => {
   const result = parseGradeSheet(
     [['Học kỳ', 'Tên môn học', 'Số TC', 'Trọng số'],
       ['Học kỳ 1 (2025 - 2026)', 'Cơ sở dữ liệu', '3', FORMULA]],
     [existingCourse]
   );
-  assert.equal(result.headerRowIndex, -1);
-  assert.deepEqual(result.missingColumns, ['Điểm']);
+
+  assert.equal(result.headerRowIndex, 0);
+  assert.deepEqual(result.invalidRows, []);
+  assert.deepEqual(result.gradesBySubject.get(existingCourse.id) || {}, {});
+  assert.equal(result.weightsBySubject.has(existingCourse.id), true);
+
+  const [updated] = applyImportedGrades([existingCourse], result);
+  assert.equal(updated.cc, 'Chưa nhập');
+  assert.equal(updated.gk, 'Chưa nhập');
+  assert.equal(updated.ck, 'Chưa nhập');
+  assert.equal(updated.credits, existingCourse.credits);
 });
 
-test('UT-IMP-016: accepts a 5-column sheet and lists nothing missing', () => {
+test('UT-IMP-016: accepts rows missing both semester and course name and queues them for course assignment', () => {
   const result = parseGradeSheet(
-    [HEADER_5, ['Học kỳ 1 (2025 - 2026)', 'Cơ sở dữ liệu', '3', FORMULA, '8']],
+    [['Số TC', 'Trọng số', 'Điểm'], ['3', FORMULA, '8']],
+    [],
+    { fallbackSemester: 'Học kỳ 1 (2025 - 2026)' }
+  );
+
+  assert.equal(result.headerRowIndex, 0);
+  assert.deepEqual(result.invalidRows, []);
+  assert.equal(result.newCourses.length, 0);
+  assert.equal(result.rowsToAssign.length, 1);
+  assert.equal(result.rowsToAssign[0].name, '');
+  assert.equal(result.rowsToAssign[0].needsCourse, true);
+  assert.equal(result.rowsToAssign[0].credits, 3);
+  assert.deepEqual(result.rowsToAssign[0].weights, { cc: '10', gk: '30', ck: '60' });
+  assert.equal(result.rowsToAssign[0].total10, 8);
+  assert.equal(result.rowsToAssign[0].semesterInfo.canonical, 'hocky120252026');
+});
+
+test('UT-IMP-017: returns an empty parse result when no recognized header is present', () => {
+  const result = parseGradeSheet(
+    [['Cột không hợp lệ', 'Thông tin khác'], ['Giá trị 1', 'Giá trị 2']],
     [existingCourse]
   );
-  assert.notEqual(result.headerRowIndex, -1);
-  assert.deepEqual(result.missingColumns, []);
-});
 
-test('UT-IMP-017: getMissingImportHeaderColumns reports all five groups when nothing matches', () => {
-  assert.deepEqual(
-    getMissingImportHeaderColumns({}),
-    ['Học kỳ', 'Tên môn', 'Số TC', 'Trọng số', 'Điểm']
-  );
+  assert.equal(result.headerRowIndex, -1);
+  assert.deepEqual(result.newCourses, []);
+  assert.deepEqual(result.rowsToAssign, []);
+  assert.deepEqual(result.invalidRows, []);
+  assert.equal(result.skippedRows, 0);
 });
 
 test('UT-IMP-018: rejects every field in a malformed row before it can overwrite an earlier valid row', () => {

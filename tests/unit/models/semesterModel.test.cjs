@@ -48,8 +48,8 @@ test('UT-SEM-002: marks earlier semesters in the same year as unconfirmed', () =
 });
 
 test('UT-SEM-003: confirms only semesters where every course has a completed status and valid result', () => {
-  const failed = { status: 'failed', total: '0.00' };
-  const scale4Only = { status: 'passed', total_4: 3.7 };
+  const failed = { status: 'failed', total: '0.00', credits: 3 };
+  const scale4Only = { status: 'passed', total_4: 3.7, credits: 3 };
   assert.equal(canConfirmSemester('learning', [failed, scale4Only]), true);
   assert.equal(canConfirmSemester('completed', [failed, scale4Only]), false);
   assert.equal(canConfirmSemester('learning', []), false);

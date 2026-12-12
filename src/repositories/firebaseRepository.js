@@ -9,6 +9,7 @@
 //   exam_reminders     – lịch nhắc thi gắn với lần học
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -267,15 +268,20 @@ export async function createCourseRecord(course, existingIds = []) {
         reference, type: 'create',
         data: courseCatalogModel.toFirestore(catalogId, uid, course, course.status === 'passed'),
       });
-    } else if (course.status === 'passed' && !catalogEntry.isPassed) {
-      writes.push({ reference: doc(db, 'courses', catalogId), type: 'update', data: { is_passed: true } });
+    } else {
+      const data = {};
+      if (course.status === 'passed' && !catalogEntry.isPassed) data.is_passed = true;
+      if (course.credits > 0 && course.credits !== catalogEntry.credits) data.credits = course.credits;
+      if (Object.keys(data).length > 0) {
+        writes.push({ reference: doc(db, 'courses', catalogId), type: 'update', data });
+      }
     }
     writes.push({
       reference: enrollment,
       type: 'create',
       data: courseModel.toFirestore(uid, { ...course, id: enrollment.id, courseId: catalogId }),
     });
-    return { writes, result: { id: enrollment.id, catalogId } };
+    return { writes, result: { id: enrollment.id, catalogId, credits: course.credits || catalogEntry?.credits || 0 } };
   });
 }
 
@@ -313,7 +319,7 @@ export async function updateCourseRecords(courses, remindersToDelete = []) {
       if (course.courseId && !course.legacyCourseId) {
         writes.push({ reference: doc(db, 'courses', course.courseId), type: 'update', data: {
           course_name: course.name,
-          credits: numericValue(course.credits, 0),
+          ...(numericValue(course.credits, 0) > 0 ? { credits: numericValue(course.credits, 0) } : {}),
           ...(course.status === 'passed' ? { is_passed: true } : {}),
         } });
       }
@@ -367,8 +373,6 @@ export async function acknowledgeReminderRecord(reminderId) {
   await updateDoc(doc(db, 'exam_reminders', reminderId), { user_id: uid, is_acknowledged: true });
 }
 
-// "Báo lại 10p": chỉ dời giờ báo thức, giữ nguyên lịch nhắc trong database
-// và giữ is_acknowledged = false để khay tự bật lại sau 10 phút.
 export async function updateReminderAlarmRecord(reminderId, alarmDateIso, alarmTime) {
   if (!reminderId) throw new Error('Thiếu mã lịch nhắc để báo lại.');
   const { db } = getFirebaseServices();
@@ -380,6 +384,19 @@ export async function updateReminderAlarmRecord(reminderId, alarmDateIso, alarmT
     alarm_time: alarmTime,    // HH:MM
     is_acknowledged: false,
   });
+}
+
+export async function updateReminderRecord(reminder) {
+  const { db } = getFirebaseServices();
+  const uid = getCurrentUid();
+  if (!uid) throw new Error('Chưa đăng nhập nên không cập nhật được lịch nhắc.');
+  await updateDoc(doc(db, 'exam_reminders', reminder.id), reminderModel.toFirestore(reminder.id, uid, reminder));
+}
+
+export async function deleteReminderRecord(reminderId) {
+  const { db } = getFirebaseServices();
+  if (!getCurrentUid()) throw new Error('Chưa đăng nhập nên không xóa được lịch nhắc.');
+  await deleteDoc(doc(db, 'exam_reminders', reminderId));
 }
 
 // ---------- DỰ BÁO ĐIỂM (WHAT-IF) ----------

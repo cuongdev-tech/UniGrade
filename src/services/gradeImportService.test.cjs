@@ -8,7 +8,8 @@ const {
   buildCourseFromImportRow,
   parseGradeSheet,
   readGradeImportRows,
-  getMissingImportHeaderColumns,
+  getImportedSubjectIds,
+  getImportRowGradePreview,
 } = require('./gradeImportService');
 
 test('imports a UniGrade CSV with a UTF-8 BOM and escaped Vietnamese course names', () => {
@@ -54,7 +55,6 @@ const existingCourse = {
   badge: 'Chờ nhập điểm',
 };
 
-// File hợp lệ phải có đủ 5 cột: Học kỳ, Tên môn, Số TC, Trọng số, Điểm.
 const HEADER_5 = ['Học kỳ', 'Tên môn học', 'Số TC', 'Trọng số', 'Điểm'];
 const headerWith = (gradeHeader) => ['Học kỳ', 'Tên môn học', 'Số TC', 'Trọng số', gradeHeader];
 const FORMULA = '[CC]*0.1+[GK]*0.3+[CK]*0.6';
@@ -191,69 +191,101 @@ test('calculates new-course totals from components when Excel has no total scale
   assert.equal(imported.badge, 'B (3.0)');
 });
 
-// ---------- Bắt buộc đủ 5 cột ----------
-test('rejects a sheet missing the Học kỳ column', () => {
-  const result = parseGradeSheet(
-    [['Tên môn học', 'Số TC', 'Trọng số', 'Điểm'], ['Cơ sở dữ liệu', '3', FORMULA, '8']],
-    [existingCourse]
-  );
-  assert.equal(result.headerRowIndex, -1);
-  assert.deepEqual(result.missingColumns, ['Học kỳ']);
+test('updates only present scores for a name or course code that uniquely identifies a course', () => {
+  const original = { ...existingCourse, courseCode: 'CSDL-01', cc: '7.2', ck: '9' };
+  const result = parseGradeSheet([
+    ['Tên môn học', 'GK', 'Giảng viên', 'CK'],
+    [original.name, '8,5', 'Bỏ qua cột này', ''],
+    ['', '', 'Hàng không chứa dữ liệu UniGrade'],
+  ], [original]);
+  const [updated] = applyImportedGrades([original], result);
+  assert.equal(updated.cc, '7.2');
+  assert.equal(updated.gk, '8.5');
+  assert.equal(updated.ck, '9');
+  assert.equal(updated.credits, 3);
+  assert.deepEqual(result.rowsToAssign, []);
+
+  const codeOnly = parseGradeSheet([['Mã môn học', 'GK'], ['CSDL-01', '0']], [original]);
+  assert.deepEqual(codeOnly.gradesBySubject.get(original.id), { gk: '0.0' });
 });
 
-test('rejects a sheet missing the Tên môn column', () => {
-  const result = parseGradeSheet(
-    [['Học kỳ', 'Số TC', 'Trọng số', 'Điểm'], ['Học kỳ 1 (2025 - 2026)', '3', FORMULA, '8']],
-    [existingCourse]
-  );
-  assert.equal(result.headerRowIndex, -1);
-  assert.ok(result.missingColumns.includes('Tên môn'));
+test('creates a pending course from a name only once a semester is supplied', () => {
+  const rows = [['Tên môn', 'Ghi chú'], ['Môn mới', 'Bỏ qua']];
+  const initial = parseGradeSheet(rows, []);
+  assert.equal(initial.rowsToAssign[0].rowNumber, 2);
+  assert.equal(initial.rowsToAssign[0].needsCourse, false);
+  const [row] = parseGradeSheet(rows, [], { fallbackSemester: 'HK2 (2025–2026)' }).newCourses;
+  const course = buildCourseFromImportRow(row, { id: 'sem_hk2_2526', rawName: 'Học kỳ 2', year: '2025-2026' });
+  assert.equal(course.name, 'Môn mới');
+  assert.equal(course.credits, 0);
+  assert.equal(course.status, 'pending');
+  assert.equal(course.ck, 'Chưa nhập');
 });
 
-test('rejects a sheet missing the Số TC column', () => {
-  const result = parseGradeSheet(
-    [['Học kỳ', 'Tên môn học', 'Trọng số', 'Điểm'],
-      ['Học kỳ 1 (2025 - 2026)', 'Cơ sở dữ liệu', FORMULA, '8']],
-    [existingCourse]
-  );
-  assert.equal(result.headerRowIndex, -1);
-  assert.deepEqual(result.missingColumns, ['Số TC']);
+test('allows selecting an existing course or naming a new one for score-only rows', () => {
+  const rows = [['CC', 'GK', 'CK'], [8, 9, 7], [], [2, '', 5], [7, 8, 9], [3, '8abc', 8]];
+  const initial = parseGradeSheet(rows, [existingCourse]);
+  assert.deepEqual(initial.rowsToAssign.map((row) => row.rowNumber), [2, 4, 5]);
+  const result = parseGradeSheet(rows, [existingCourse], {
+    fallbackSemester: 'HK1 (2025-2026)',
+    assignments: { 2: { subjectId: existingCourse.id }, 4: { name: 'Môn thứ hai' } },
+  });
+  assert.deepEqual(result.gradesBySubject.get(existingCourse.id), { cc: '8.0', gk: '9.0', ck: '7.0' });
+  assert.equal(result.newCourses[0].name, 'Môn thứ hai');
+  assert.deepEqual(result.rowsToAssign.map((row) => row.rowNumber), [5]);
+  assert.deepEqual(result.invalidRows, [{ rowNumber: 6, fields: ['GK'] }]);
 });
 
-test('rejects a sheet missing the Trọng số column', () => {
-  const result = parseGradeSheet(
-    [['Học kỳ', 'Tên môn học', 'Số TC', 'Điểm'],
-      ['Học kỳ 1 (2025 - 2026)', 'Cơ sở dữ liệu', '3', '8']],
-    [existingCourse]
-  );
-  assert.equal(result.headerRowIndex, -1);
-  assert.deepEqual(result.missingColumns, ['Trọng số']);
+test('only uses a fallback semester for the rows that needed assignment', () => {
+  const rows = [['Tên môn', 'CK'], [existingCourse.name, 8], ['Môn mới', 6]];
+  const result = parseGradeSheet(rows, [existingCourse], {
+    fallbackSemester: 'HK2 (2025-2026)',
+    fallbackRowNumbers: new Set([3]),
+  });
+  assert.deepEqual(result.gradesBySubject.get(existingCourse.id), { ck: '8.0' });
+  assert.equal(result.newCourses[0].semesterInfo.term, '2');
 });
 
-test('rejects a sheet missing every grade column', () => {
-  const result = parseGradeSheet(
-    [['Học kỳ', 'Tên môn học', 'Số TC', 'Trọng số'],
-      ['Học kỳ 1 (2025 - 2026)', 'Cơ sở dữ liệu', '3', FORMULA]],
-    [existingCourse]
-  );
-  assert.equal(result.headerRowIndex, -1);
-  assert.deepEqual(result.missingColumns, ['Điểm']);
+test('applies a recognized weight formula even when no score is present in the file', () => {
+  const result = parseGradeSheet([['Tên môn', 'Trọng số'], [existingCourse.name, '[CK]*1']], [existingCourse]);
+  assert.ok(getImportedSubjectIds(result).has(existingCourse.id));
+  assert.deepEqual(applyImportedGrades([existingCourse], result)[0].weights, { cc: '0', gk: '0', ck: '100' });
 });
 
-test('accepts a 5-column sheet and lists nothing missing', () => {
-  const result = parseGradeSheet(
-    [HEADER_5, ['Học kỳ 1 (2025 - 2026)', 'Cơ sở dữ liệu', '3', FORMULA, '8']],
-    [existingCourse]
-  );
-  assert.notEqual(result.headerRowIndex, -1);
-  assert.deepEqual(result.missingColumns, []);
+test('reads merged cells in XLS and XLSX with a blank row and no credit column', () => {
+  const { utils, write } = require('xlsx');
+  for (const bookType of ['xls', 'xlsx']) {
+    const sheet = utils.aoa_to_sheet([
+      ['Danh sách'],
+      ['Học kỳ', 'Tên môn', '', 'GK'],
+      ['HK2 (2025-2026)', 'Môn gộp ô', '', 7.5],
+      [],
+      ['HK2 (2025-2026)', 'Môn khác'],
+    ]);
+    sheet['!merges'] = [utils.decode_range('B2:C2'), utils.decode_range('B3:C3')];
+    const workbook = utils.book_new();
+    utils.book_append_sheet(workbook, sheet, 'Điểm');
+    const rows = readGradeImportRows(write(workbook, { type: 'buffer', bookType }), 'buffer');
+    const result = parseGradeSheet(rows, []);
+    assert.deepEqual(result.newCourses.map(({ name, gk }) => [name, gk]), [
+      ['Môn gộp ô', '7.5'], ['Môn khác', null],
+    ]);
+  }
 });
 
-test('getMissingImportHeaderColumns reports all five groups when nothing matches', () => {
-  assert.deepEqual(
-    getMissingImportHeaderColumns({}),
-    ['Học kỳ', 'Tên môn', 'Số TC', 'Trọng số', 'Điểm']
+test('uses manually assigned column headings and preserves row numbers for a headerless file', () => {
+  const rows = [['CC', 'GK', 'CK'], [8, 9, 7], [7, '', 6]];
+  const result = parseGradeSheet(rows, [], { rowOffset: 1, headerOverride: 0 });
+  assert.deepEqual(result.rowsToAssign.map(({ rowNumber }) => rowNumber), [1, 2]);
+});
+
+test('accepts the original template', () => {
+  const result = parseGradeSheet(
+    [HEADER_5, ['Học kỳ 1 (2025 - 2026)', existingCourse.name, '3', FORMULA, '8']],
+    [existingCourse]
   );
+  assert.equal(result.headerRowIndex, 0);
+  assert.equal(result.total10BySubject.get(existingCourse.id), 8);
 });
 
 test('rejects every field in a malformed row before it can overwrite an earlier valid row', () => {
@@ -300,4 +332,20 @@ test('preserves component precision and derives outcome consistently from the ro
   assert.equal(component.cc, '8.49');
   assert.equal(component.total, '8.49');
   assert.equal(component.badge, 'B+ (3.5)');
+});
+
+test('shows an imported course result only once explicit weights are available', () => {
+  const headers = ['Tên môn', 'Học kỳ', 'CC', 'GK', 'CK'];
+  const values = ['Lý thuyết nhiệt', '2/2025-2026', 8, 8.5, 9];
+  const gradeOnly = parseGradeSheet([headers, values], []);
+  assert.equal(gradeOnly.newCourses.length, 0);
+  assert.equal(getImportRowGradePreview(gradeOnly.rowsToAssign[0]).total, null);
+
+  const weighted = parseGradeSheet([
+    ['CC', 'GK', 'CK', 'Trọng số CC', 'Trọng số GK', 'Trọng số CK'],
+    [8, 8.5, 9, '20%', '20%', '60%'],
+  ], []);
+  const preview = getImportRowGradePreview(weighted.rowsToAssign[0]);
+  assert.equal(preview.total, 8.7);
+  assert.equal(preview.grade.point, 3.7);
 });

@@ -46,7 +46,7 @@ export const toFirestore = (catalogId, uid, course, isPassed = false) => ({
   user_id: uid,
   course_code: course.courseCode || buildCourseCode(course.name),
   course_name: course.name,
-  credits: numericValue(course.credits, 0),
+  credits: numericValue(course.credits, 0) || null,
   default_weight_cc: numericValue(course.weights?.cc, 10),
   default_weight_gk: numericValue(course.weights?.gk, 30),
   default_weight_ck: numericValue(course.weights?.ck, 60),

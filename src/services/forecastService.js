@@ -6,6 +6,15 @@ import { parseDecimalValue, parseGradeValue } from './gradeService';
 export const getRemainingFinalWeight = (weights = {}) =>
   Math.max(0, 100 - (parseDecimalValue(weights.cc) ?? 0) - (parseDecimalValue(weights.gk) ?? 0));
 
+export const getForecastEligibleCourses = (courses, semesters) => {
+  const openSemesterIds = new Set(semesters.filter((semester) => semester.status !== 'Hoàn thành').map((semester) => semester.id));
+  return courses.filter((course) =>
+    openSemesterIds.has(course.sem) && course.status === 'pending' &&
+    parseGradeValue(course.total) === null && parseGradeValue(course.ck) === null &&
+    getRemainingFinalWeight(course.weights) > 0
+  );
+};
+
 // Trả về toàn bộ dữ liệu cần hiển thị cho màn Dự báo và Chi tiết nhắc thi.
 export const getWhatIfForecast = ({ cc, gk, weights, targetTen }) => {
   const ccWeight = parseDecimalValue(weights?.cc) ?? 0;

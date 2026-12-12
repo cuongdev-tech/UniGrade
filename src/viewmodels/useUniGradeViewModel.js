@@ -59,6 +59,7 @@ import {
 } from '../services/gradeImportService';
 import {
   getReminderAvailability,
+  getReminderCourseOptions,
   getRemindersToDelete,
   getNewReminderError,
   getReminderAlarmError,
@@ -72,7 +73,7 @@ import {
   getAddCoursePreview,
   getCpaCourses,
 } from '../services/retakeService';
-import { getRemainingFinalWeight, getWhatIfForecast } from '../services/forecastService';
+import { getForecastEligibleCourses, getRemainingFinalWeight, getWhatIfForecast } from '../services/forecastService';
 import {
   EMAIL_ALREADY_EXISTS_MESSAGE,
   MIN_PASSWORD_LENGTH,
@@ -1250,14 +1251,7 @@ export function useUniGradeViewModel() {
     setCurrentScreen(6);
   };
 
-  // ----- Môn của HỌC KỲ HIỆN TẠI (dùng cho Dự báo What-if & Nhắc thi) -----
-  // Chỉ lấy môn thuộc kỳ đang học, không lấy môn của kỳ đã qua
-  const currentSemesterCourses = subjects.filter((item) => item.sem === currentSemesterStats.id);
-  const pendingCurrentCourses = currentSemesterCourses.filter((item) =>
-    item.status === 'pending' && parseGradeValue(item.total) === null &&
-    parseGradeValue(item.ck) === null && getRemainingFinalWeight(item.weights) > 0
-  );
-  const whatIfCourses = pendingCurrentCourses.map((item) => {
+  const whatIfCourses = getForecastEligibleCourses(subjects, semesters).map((item) => {
     const ccWeight = parseDecimalValue(item.weights.cc) ?? 0;
     const gkWeight = parseDecimalValue(item.weights.gk) ?? 0;
     const ckWeight = getRemainingFinalWeight(item.weights);
@@ -1277,7 +1271,7 @@ export function useUniGradeViewModel() {
       cc: ccValue,
       gk: gkValue,
       weights: item.weights,
-      detail: detailParts.length > 0 ? detailParts.join(' • ') : 'Chưa có trọng số thành phần',
+      detail: [item.semester, ...detailParts].filter(Boolean).join(' • '),
     };
   });
 
@@ -1311,21 +1305,7 @@ export function useUniGradeViewModel() {
   }, [activeWhatIfCourseId, currentScreen, firebaseUser?.uid, targetGrade, requiredFinalScore, projectedGpa]);
 
   // ----- Lựa chọn học phần cho form nhắc thi (Màn 11) -----
-  // Giữ chỗ cho từng loại lịch đã đặt, kể cả khi đã xác nhận thông báo.
-  const reminderTypesByCourse = new Map();
-  for (const reminder of gradeRelevantReminders) {
-    if (isReminderBeforeToday(reminder)) continue;
-    const types = reminderTypesByCourse.get(reminder.courseId) || [];
-    types.push(reminder.type);
-    reminderTypesByCourse.set(reminder.courseId, types);
-  }
-
-  const reminderCourseOptions = currentSemesterCourses
-    .map((course) => ({
-      course,
-      ...getReminderAvailability(course, reminderTypesByCourse.get(course.id)),
-    }))
-    .filter((option) => option.allowedTypes.length > 0);
+  const reminderCourseOptions = getReminderCourseOptions(subjects, semesters, gradeRelevantReminders);
 
   // Đồng bộ lựa chọn đang mở nếu điểm hoặc lịch nhắc thay đổi.
   const reminderCourseOptionKey = reminderCourseOptions

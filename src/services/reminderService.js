@@ -28,6 +28,24 @@ export const getReminderAvailability = (course, existingTypes = []) => {
   return { pendingTypes, allowedTypes, unavailableReasons };
 };
 
+export const getReminderCourseOptions = (courses, semesters, reminders, now = Date.now()) => {
+  const openSemesterIds = new Set(
+    semesters.filter((semester) => semester.status !== 'Hoàn thành').map((semester) => semester.id)
+  );
+  // Lịch đã xác nhận vẫn giữ chỗ cho phần thi cho đến khi qua ngày thi.
+  const typesByCourse = new Map();
+  for (const reminder of reminders) {
+    if (isReminderBeforeToday(reminder, now)) continue;
+    const types = typesByCourse.get(reminder.courseId) || [];
+    types.push(reminder.type);
+    typesByCourse.set(reminder.courseId, types);
+  }
+  return courses
+    .filter((course) => openSemesterIds.has(course.sem))
+    .map((course) => ({ course, ...getReminderAvailability(course, typesByCourse.get(course.id)) }))
+    .filter((option) => option.allowedTypes.length > 0);
+};
+
 // Gỡ lịch đang chờ của phần thi đã có điểm hoặc không còn tính điểm.
 export const getRemindersToDelete = (reminders, course) => {
   const { pendingTypes } = getReminderAvailability(course);

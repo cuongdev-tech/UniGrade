@@ -60,6 +60,7 @@ import {
   StatusBar,
   Platform,
   Modal,
+  StyleSheet,
   useWindowDimensions,
 } from 'react-native';
 
@@ -507,6 +508,9 @@ export default function App() {
   // Trạng thái UI cục bộ: modal Hồ sơ cá nhân mở từ avatar ở trang Tổng quan.
   const [showDraftSemesters, setShowDraftSemesters] = React.useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = React.useState(false);
+  const whatIfSelectorRef = React.useRef(null);
+  const [whatIfMenuAnchor, setWhatIfMenuAnchor] = React.useState(null);
+  const { height: windowHeight } = useWindowDimensions();
   const profileName = profile?.fullName || firebaseUser?.displayName || 'Sinh viên';
   const avatarInitials = String(profile?.avatarInitials ?? '').trim() || getInitials(profileName);
 
@@ -1979,7 +1983,7 @@ export default function App() {
           <Text style={styles.screenTitle}>Dự báo Điểm (What-if)</Text>
           <View style={styles.card}>
             <Text style={styles.itemSub}>
-              Học kỳ hiện tại chưa có học phần đang chờ điểm cuối kỳ để dự báo.
+              Các học kỳ còn mở chưa có học phần đang chờ điểm cuối kỳ để dự báo.
             </Text>
           </View>
         </ScrollView>
@@ -2013,10 +2017,11 @@ export default function App() {
         </View>
 
         <View style={[styles.card, (isWhatIfDropdownOpen || isTargetGradeDropdownOpen) && styles.openDropdownCard]}>
-          <Text style={styles.label}>1. Chọn môn học chưa thi cuối kỳ</Text>
+          <Text style={styles.label}>1. Chọn học phần đang chờ điểm cuối kỳ</Text>
 
           {/* Ô chọn môn thiết kế gọn 1 hộp duy nhất có nút mũi tên bên phải */}
           <TouchableOpacity
+            ref={whatIfSelectorRef}
             style={{
               flexDirection: 'row',
               justifyContent: 'space-between',
@@ -2030,7 +2035,15 @@ export default function App() {
             }}
             accessibilityRole="button"
             accessibilityLabel="Chọn môn học What-if"
-            onPress={() => setIsWhatIfDropdownOpen(!isWhatIfDropdownOpen)}
+            accessibilityState={{ expanded: isWhatIfDropdownOpen }}
+            onPress={() => {
+              whatIfSelectorRef.current?.measureInWindow((x, y, width, height) => {
+                if (width <= 0 || height <= 0) return;
+                setWhatIfMenuAnchor({ x, y, width, height });
+                setIsTargetGradeDropdownOpen(false);
+                setIsWhatIfDropdownOpen(true);
+              });
+            }}
           >
             <View style={{ flex: 1 }}>
               <Text style={styles.itemTitle}>{activeCourse.name}</Text>
@@ -2041,48 +2054,64 @@ export default function App() {
             </Text>
           </TouchableOpacity>
 
-          {/* Chỉ khi bấm vào nút mũi tên thì danh sách môn mới xổ xuống để đổi môn */}
-          {isWhatIfDropdownOpen && (
-            <View
-              style={{
-                position: 'absolute',
-                top: 90,
-                left: 14,
-                right: 14,
-                zIndex: 30,
-                elevation: 30,
-                borderWidth: 1,
-                borderColor: COLORS.border,
-                borderRadius: 10,
-                backgroundColor: COLORS.white,
-                overflow: 'hidden',
-              }}
+          {isWhatIfDropdownOpen && whatIfMenuAnchor && (
+            <Modal
+              transparent
+              visible
+              animationType="none"
+              onRequestClose={() => setIsWhatIfDropdownOpen(false)}
             >
-              {whatIfCourses.map((course, idx) => {
-                const isSelected = idx === selectedWhatIfIndex;
-                return (
-                  <TouchableOpacity
-                    key={course.id}
+              <View style={{ flex: 1 }}>
+                <TouchableOpacity
+                  accessible={false}
+                  activeOpacity={1}
+                  style={StyleSheet.absoluteFillObject}
+                  onPress={() => setIsWhatIfDropdownOpen(false)}
+                />
+                  <ScrollView
                     style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 10,
-                      backgroundColor: isSelected ? COLORS.purpleLight : COLORS.white,
-                      borderBottomWidth: idx < whatIfCourses.length - 1 ? 1 : 0,
-                      borderBottomColor: COLORS.border,
-                    }}
-                    onPress={() => {
-                      setSelectedWhatIfIndex(idx);
-                      setIsWhatIfDropdownOpen(false);
+                      position: 'absolute',
+                      left: whatIfMenuAnchor.x,
+                      width: whatIfMenuAnchor.width,
+                      top: Math.max(0, Math.min(
+                        whatIfMenuAnchor.y + whatIfMenuAnchor.height + 5,
+                        windowHeight - 248
+                      )),
+                      maxHeight: 240,
+                      borderWidth: 1,
+                      borderColor: COLORS.border,
+                      borderRadius: 10,
+                      backgroundColor: COLORS.white,
+                      overflow: 'hidden',
                     }}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: isSelected ? COLORS.purple : COLORS.textDark }}>
-                      {isSelected ? <Ionicons name="checkmark" size={13} color={COLORS.purple} /> : null} {course.name}
-                    </Text>
-                    <Text style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 2 }}>{course.detail}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+                    {whatIfCourses.map((course, idx) => {
+                      const isSelected = idx === selectedWhatIfIndex;
+                      return (
+                        <TouchableOpacity
+                          key={course.id}
+                          style={{
+                            paddingHorizontal: 12,
+                            paddingVertical: 10,
+                            backgroundColor: isSelected ? COLORS.purpleLight : COLORS.white,
+                            borderBottomWidth: idx < whatIfCourses.length - 1 ? 1 : 0,
+                            borderBottomColor: COLORS.border,
+                          }}
+                          onPress={() => {
+                            setSelectedWhatIfIndex(idx);
+                            setIsWhatIfDropdownOpen(false);
+                          }}
+                        >
+                          <Text style={{ fontSize: 13, fontWeight: '600', color: isSelected ? COLORS.purple : COLORS.textDark }}>
+                            {isSelected ? <Ionicons name="checkmark" size={13} color={COLORS.purple} /> : null} {course.name}
+                          </Text>
+                          <Text style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 2 }}>{course.detail}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+              </View>
+            </Modal>
           )}
 
           <Text style={styles.label}>2. Chọn mức điểm tổng kết mong muốn</Text>
@@ -2237,7 +2266,7 @@ export default function App() {
           <Text style={styles.screenTitle}>Thêm Lịch Nhắc Thi Mới</Text>
           <View style={styles.card}>
             <Text style={styles.itemSub}>
-              Học kỳ hiện tại chưa có phần thi nào có thể đặt thêm lịch nhắc.
+              Các học kỳ còn mở chưa có phần thi nào có thể đặt thêm lịch nhắc.
             </Text>
           </View>
         </ScrollView>

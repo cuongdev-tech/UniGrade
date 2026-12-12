@@ -10,6 +10,7 @@ const {
   getExamPeriodLabel,
   getNewReminderError,
   getReminderAvailability,
+  getReminderCourseOptions,
   getReminderAlarmError,
   getReminderAlarmStatus,
   getRemindersToDelete,
@@ -26,6 +27,23 @@ const pendingCourse = {
   ck: 'Chưa nhập',
   total: '--',
 };
+
+test('offers unscheduled exams from earlier open semesters', () => {
+  const course = { ...pendingCourse, sem: 'hk1' };
+  const courses = [
+    course,
+    { ...course, id: 'graded', sem: 'hk2', gk: 9, ck: 8 },
+    { ...course, id: 'locked', sem: 'closed' },
+  ];
+  const semesters = [
+    { id: 'hk2', status: 'Đang học' },
+    { id: 'hk1', status: 'Đang học' },
+    { id: 'closed', status: 'Hoàn thành' },
+  ];
+  const reminders = [{ courseId: course.id, type: 'mid', date: '12/12/2026', time: '08:00', isAcknowledged: true }];
+  const options = getReminderCourseOptions(courses, semesters, reminders, new Date(2026, 11, 11));
+  assert.deepEqual(options.map(({ course, allowedTypes }) => [course.id, allowedTypes]), [[course.id, ['final']]]);
+});
 
 test('only offers exams with a positive course weight and a missing score', () => {
   assert.deepEqual(getReminderAvailability(pendingCourse).allowedTypes, ['mid', 'final']);
